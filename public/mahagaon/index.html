@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mahagaon Land Distances</title>
+<meta name="description" content="352 acres at Mahagaon, Boisar (Palghar): measured distances to the bullet train station, Boisar railway station, expressway, highways and landmarks.">
+<meta property="og:title" content="352 acres at Mahagaon, Boisar">
+<meta property="og:description" content="1.5 km from Boisar bullet train station, 3.8 km from Boisar railway station. Interactive distance map.">
+<meta property="og:image" content="https://mqhnish.github.io/mahagaon/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE work: a sales-ready location sheet, factual and easy for a layman
+   IDEA a surveyor's location map: imagery full bleed, legend in a margin panel
+   PICTURE satellite map with the 352-acre boundary and measured lines to each landmark
+   COLOUR land #fbfbf2, ink #13242e, survey yellow #f2b705, route magenta #d6127e, contour brown #a8551b
+   TYPE Overpass 800 for titles and figures, Overpass for text
+   LAYOUT title + four key figures, then the map, then table, upcoming projects, plot layout */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e9eee6);--mute:light-dark(#4d5b62,#a9b6b8);--line:light-dark(#d9d8c6,#24404c);--panel:light-dark(#ffffff,#112631);--brown:light-dark(#a8551b,#e39a5f);--mag:#d6127e;--yel:#f2b705;--sea:light-dark(#bfe3ee,#1d4352)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.4fr);gap:28px;align-items:end}
+.top h1{font-size:clamp(32px,4.4vw,52px)}
+.top .sub{margin:12px 0 0;color:var(--mute);font-size:16px;max-width:52ch}
+.kf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kf div{background:var(--panel);padding:14px 16px}
+.kf b{display:block;font-size:clamp(28px,3.2vw,40px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.kf b small{font-size:.5em;font-weight:600}
+.kf span{display:block;font-weight:600;margin-top:6px}
+.kf em{display:block;font-style:normal;color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>352 acres at Mahagaon, 1.5 km from Boisar's bullet train station</h1>
+    <p class="sub">R5 Realtors land at Mauje Mahagaon, Taluka and District Palghar. Every distance below is measured from the land boundary on real satellite imagery, and every road distance comes from Google Maps.</p>
+  </div>
+  <div class="kf">
+    <div><b class="num">1.5 <small>km</small></b><span>Bullet train station</span><em>Straight line. 3.9 km by road, about 11 min</em></div>
+    <div><b class="num">17.8 <small>km</small></b><span>Expressway exit</span><em>Palghar Interchange, Delhi–Mumbai Expressway. About 32 min</em></div>
+    <div><b class="num">3.8 <small>km</small></b><span>Boisar railway station</span><em>Straight line. 7.5 km by road, about 16 min</em></div>
+    <div><b class="num">0 <small>km</small></b><span>Main road access</span><em>Mahagaon Road reaches the land. SH-32 state highway 3.8 km by road</em></div>
+  </div>
+</div></header>
+
+<style>
+.mapband{position:relative;background:#0d1c24}
+#map{height:min(78vh,760px);min-height:460px;background:#0d1c24}
+.legend{position:absolute;z-index:500;left:max(2vw,12px);top:14px;width:290px;background:color-mix(in srgb,var(--panel) 94%,transparent);color:var(--ink);border:1px solid var(--line);padding:14px 16px;font-size:14px;line-height:1.45}
+.legend h2{font-size:18px;margin-bottom:8px}
+.legend ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:5px}
+.legend li{display:flex;gap:8px;align-items:center}
+.sw{width:22px;height:12px;flex:none;border-radius:2px}
+.sw.site{background:rgba(242,183,5,.35);border:2px solid var(--yel)}
+.sw.dl{height:0;border-top:3px dashed var(--mag)}
+.sw.ex{height:5px;background:#9be15d}
+.sw.hs{height:5px;background:repeating-linear-gradient(90deg,#fff 0 6px,#0aa1dd 6px 12px)}
+.sw.rd{height:4px;background:#ff9f1c}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none}
+.views{display:flex;gap:6px;flex-wrap:wrap}
+.views button{font:600 14px Overpass,sans-serif;min-height:40px;padding:8px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:3px}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.views button:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.credit{position:absolute;z-index:500;right:8px;bottom:6px;font-size:12px;color:#e9eee6;background:rgba(13,28,36,.7);padding:2px 6px}
+.leaflet-tooltip.lab{background:rgba(13,28,36,.88);color:#fff;border:0;border-radius:3px;box-shadow:none;font:600 13px/1.25 Overpass,sans-serif;padding:4px 7px}
+.leaflet-tooltip.lab b{color:#ffd54a;font-weight:800}
+.leaflet-tooltip.lab::before{display:none}
+.leaflet-tooltip.sitelab{background:transparent;border:0;box-shadow:none;color:#ffd54a;font:800 22px/1 Overpass,sans-serif;text-shadow:0 1px 3px #000,0 0 8px #000;padding:0}
+.leaflet-tooltip.sitelab::before{display:none}
+.leaflet-tooltip.rlab{background:transparent;border:0;box-shadow:none;color:#fff;font:700 12px Overpass,sans-serif;text-shadow:0 1px 3px #000;padding:0}
+.leaflet-tooltip.rlab::before{display:none}
+.leaflet-container{font-family:Overpass,sans-serif}
+@media(max-width:760px){.legend{position:static;width:auto;border:0;border-bottom:1px solid var(--line)}#map{height:64vh;min-height:380px}}
+</style>
+<section class="mapband" aria-label="Location map">
+  <div class="legend" id="legend">
+    <h2>How far is everything?</h2>
+    <ul>
+      <li><span class="sw site"></span>The 352-acre land</li>
+      <li><span class="sw dl"></span>Measured straight line from land edge</li>
+      <li><span class="sw hs"></span>Bullet train line (under construction)</li>
+      <li><span class="sw ex"></span>Delhi–Mumbai Expressway</li>
+      <li><span class="sw rd"></span>Mahagaon Road and SH-32</li>
+      <li><span class="dot" style="background:#0aa1dd"></span>Rail&nbsp;&nbsp;<span class="dot" style="background:#9be15d"></span>Road&nbsp;&nbsp;<span class="dot" style="background:#ff6b9a"></span>Daily life&nbsp;&nbsp;<span class="dot" style="background:#c9a0ff"></span>Jobs</li>
+    </ul>
+    <div class="views" role="group" aria-label="Map view">
+      <button id="v-site" aria-pressed="false">Land close-up</button>
+      <button id="v-near" aria-pressed="true">Stations</button>
+      <button id="v-region" aria-pressed="false">Whole region</button>
+    </div>
+  </div>
+  <div id="map" role="img" aria-label="Satellite map of the Mahagaon land with distances to stations, roads and landmarks"></div>
+  <div class="credit">Imagery: Esri, Maxar, Earthstar Geographics · Roads: Esri</div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.two h2,.sec h2{font-size:clamp(26px,3vw,36px);margin-bottom:6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;text-align:left;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px 10px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top}
+td.r,th.r{text-align:right}
+td.place b{display:block;font-weight:700}
+td.place span{color:var(--mute);font-size:14px;line-height:1.4;display:block}
+td.place span.cat{display:inline-block}
+.cat{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.aside{border-left:3px solid var(--yel);padding:4px 0 4px 16px}
+.aside h3{font-size:19px;margin-bottom:8px}
+.aside p{margin:0 0 10px;font-size:15px}
+.aside dl{margin:0;display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:15px}
+.aside dt{color:var(--mute)}
+.aside dd{margin:0;text-align:right;font-weight:700}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:7px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600}.stack td.place{display:block}.stack td.place::before{content:none}.stack td:empty{display:none}}
+</style>
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Distance table</h2>
+    <p class="lead">Straight line is measured from the nearest point of the land boundary. By road starts at R5 Farms inside the land and follows the route Google Maps chose on 5 December 2026. Drive times change with traffic.</p>
+    <div class="scroll"><table class="stack" id="dist">
+      <thead><tr><th>Place</th><th class="r">Straight line</th><th class="r">By road</th><th class="r">Drive</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+  <aside class="aside">
+    <h3>Further away</h3>
+    <dl>
+      <dt>Mumbai Airport (T2)</dt><dd class="num">103 km</dd>
+      <dt>Mumbai BKC by road</dt><dd class="num">107 km</dd>
+      <dt>Navi Mumbai Airport</dt><dd class="num">122 km</dd>
+      <dt>BKC by bullet train</dt><dd class="num">~36 min</dd>
+    </dl>
+    <p style="margin-top:14px">Road distances to Mumbai are via NH-48 from Google Maps. The bullet train time is NHSRCL's figure from Boisar station to BKC once the line opens.</p>
+    <h3 style="margin-top:18px">Land at a glance</h3>
+    <dl>
+      <dt>Area (traced)</dt><dd class="num">≈ 352 acres</dd>
+      <dt>In hectares</dt><dd class="num">≈ 142 ha</dd>
+      <dt>Boundary length</dt><dd class="num">≈ 6.6 km</dd>
+      <dt>Village</dt><dd>Mahagaon</dd>
+    </dl>
+  </aside>
+</div></section>
+
+<style>
+.sec{border-top:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--line);padding:18px}
+.card h3{font-size:20px;margin-bottom:4px}
+.card .when{font-weight:800;color:var(--brown);font-size:15px;margin-bottom:10px}
+.card p{margin:0 0 8px;font-size:15px}
+.card ul{margin:0;padding-left:18px;font-size:15px}
+@media(max-width:900px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sec"><div class="wrap">
+  <h2>Three big projects within reach</h2>
+  <p class="lead">Status as reported up to early December 2026. Government timelines have slipped before, so treat dates as targets.</p>
+  <div class="cards">
+    <div class="card">
+      <h3>Mumbai–Ahmedabad bullet train</h3>
+      <div class="when">Boisar station: building target Dec 2027</div>
+      <ul>
+        <li>Station 1.5 km from the land, depot about 0.4 km away.</li>
+        <li>Boisar to BKC Mumbai in about 36 minutes.</li>
+        <li>Full line including the Maharashtra stations targeted for December 2029.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Delhi–Mumbai Expressway</h3>
+      <div class="when">Maharashtra stretch: over 90% built</div>
+      <ul>
+        <li>Runs north–south 3.6 km east of the land.</li>
+        <li>Palghar Interchange, with toll plaza, is complete: 17.8 km by road.</li>
+        <li>Mumbai–Vadodara expected to drop from about 8 hours to about 4.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Vadhavan Port</h3>
+      <div class="when">Phase 1 target: 2029–30</div>
+      <ul>
+        <li>India's deepest port, about 27 km by road from the land.</li>
+        <li>₹76,220 crore project, 298 million tonnes a year when complete.</li>
+        <li>Brings logistics, warehousing and jobs to the Boisar–Dahanu belt.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:16px 0}
+.stats div{background:var(--panel);padding:12px 14px}
+.stats b{display:block;font-size:26px;font-weight:800;line-height:1.05}
+.stats span{color:var(--mute);font-size:14px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:18px;background:var(--brown);border-radius:2px}
+.bar .n{text-align:right;font-weight:700}
+.parts{width:100%;font-size:15px;margin-top:14px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:3px solid var(--mag)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px}
+.pgrid div{border:1px solid var(--line);padding:6px 8px;font-size:14px;display:flex;justify-content:space-between;gap:6px;background:var(--panel)}
+.pgrid div span{color:var(--mute)}
+@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sec"><div class="wrap">
+  <h2>The plotted layout: 75 plots</h2>
+  <p class="lead">From the R5 Realtors layout plan for Mauje Mahagaon (Survey Nos. 8/2 and 2/3 part), with 12 m and 6 m internal roads, open space and an amenity plot.</p>
+  <div class="lay">
+    <div>
+      <div class="stats" id="stats"></div>
+      <h3 style="font-size:19px;margin:6px 0 10px">How big are the plots?</h3>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div>
+      <h3 style="font-size:19px;margin-bottom:6px">Where the layout area goes</h3>
+      <table class="parts">
+        <thead><tr><th>Use</th><th class="r">sq m</th><th class="r">sq ft</th><th class="r">Share</th></tr></thead>
+        <tbody id="parts"></tbody>
+      </table>
+      <details>
+        <summary>All 75 plot sizes</summary>
+        <div class="pgrid" id="pgrid"></div>
+      </details>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.foot{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.foot p{margin:0 0 8px;max-width:95ch}
+.foot ul{margin:6px 0 0;padding-left:18px}
+</style>
+<footer class="band foot"><div class="wrap">
+  <p><b style="color:var(--ink)">How this was measured.</b> The boundary was traced from the R5 Realtors Google Earth outline and placed on satellite imagery using known landmarks (accuracy about ±30 m). Its area works out to about 352 acres. Straight-line distances are geodesic, from the nearest point of the boundary. Road distances are Google Maps routes from R5 Farms inside the land, checked on 5 December 2026. Expressway and highway lines on the map are drawn approximately. This sheet is for orientation; legal areas come from the 7/12 extract and the measured survey.</p>
+  <p>Sources: <a href="https://nhsrcl.in/en/media/press-release/boosting-boisars-connectivity-boisar-bullet-train-station">NHSRCL, Boisar station</a>, <a href="https://indianinfrastructure.com/2026/06/30/work-on-boisar-station-under-mumbai-ahmedabad-hsr-corridor-project-to-complete-by-december-2027/">Indian Infrastructure, Jun 2026</a>, <a href="https://www.deccanherald.com/dhie/news-and-trends/2025/07/24/bullet-train-from-maharashtra-to-sabarmati-to-be-ready-by-2029">Deccan Herald, Lok Sabha reply</a>, <a href="https://deshgujarat.com/2026/01/21/delhi-mumbai-expressway-latest-progress-update-on-virar-talasari-section-in-maharashtra/">DeshGujarat, expressway update</a>, <a href="https://www.freepressjournal.in/mumbai/mumbai-vadodara-expressway-over-90-work-on-project-completed-travel-time-between-badlapur-and-panvel-to-be-cut-to-20-minutes">Free Press Journal, Nov 2026</a>, <a href="https://indiaseatradenews.com/?p=130309">India Sea Trade News, Vadhavan</a>, <a href="https://themetrorailguy.com/?p=58319">The Metro Rail Guy, Vadhavan</a>, Google Maps.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const D={"bounds":{"site":[[19.777991,72.781999],[19.822003,72.842016]],"region":[[19.664897,72.62495],[19.96512,72.955055]]},"site":[[19.810207,72.798735],[19.811362,72.80276],[19.809809,72.80322],[19.809478,72.803567],[19.809473,72.803998],[19.810231,72.806728],[19.809464,72.807004],[19.809238,72.807345],[19.809202,72.807566],[19.809267,72.807844],[19.809429,72.808055],[19.809765,72.808253],[19.810782,72.809211],[19.810782,72.810253],[19.810023,72.810732],[19.809063,72.810732],[19.808313,72.810573],[19.806637,72.810696],[19.806605,72.810507],[19.806338,72.810229],[19.805986,72.810161],[19.805747,72.810264],[19.804396,72.811254],[19.804226,72.811511],[19.804197,72.811736],[19.804836,72.814115],[19.802996,72.814696],[19.80295,72.814696],[19.80295,72.814619],[19.803184,72.814087],[19.803218,72.813845],[19.802974,72.812485],[19.802811,72.812241],[19.802551,72.8121],[19.80212,72.812153],[19.801865,72.811552],[19.801489,72.811249],[19.801089,72.811178],[19.800813,72.811018],[19.800579,72.811018],[19.800315,72.811157],[19.799762,72.811683],[19.799688,72.811683],[19.798401,72.810702],[19.797032,72.810879],[19.797156,72.810167],[19.797666,72.810162],[19.797894,72.809988],[19.79798,72.809787],[19.798031,72.809787],[19.798301,72.810067],[19.798611,72.810101],[19.799224,72.809776],[19.7994,72.809517],[19.799906,72.807679],[19.800502,72.805937],[19.800861,72.80422],[19.801131,72.80345],[19.800654,72.800485],[19.800654,72.800148],[19.80086,72.798931],[19.800996,72.798729],[19.801866,72.797957],[19.802098,72.797957],[19.802939,72.798358],[19.804511,72.80003],[19.804795,72.800177],[19.807699,72.799858],[19.809795,72.798872],[19.810207,72.798735]],"mahagaonRd":[[19.79157,72.778797],[19.792247,72.782064],[19.793645,72.785772],[19.794712,72.789494],[19.795182,72.792769],[19.795424,72.796523],[19.796122,72.799318],[19.797808,72.803015],[19.799125,72.805786],[19.800082,72.807395],[19.800606,72.809491]],"exp":[[19.889,72.847],[19.8469,72.8483],[19.803,72.8489],[19.7847,72.8482],[19.745,72.852],[19.699,72.8607],[19.665,72.866]],"sh32":[[19.7867,72.77899],[19.78566,72.78468],[19.78417,72.79024],[19.78306,72.79466],[19.78256,72.80033],[19.78231,72.8041],[19.78195,72.80741],[19.78058,72.81029],[19.77961,72.81362],[19.77872,72.81695],[19.78109,72.82915],[19.78398,72.83669],[19.78472,72.84329],[19.78472,72.84824],[19.78377,72.85931],[19.78129,72.86685],[19.77,72.9146]],"mahsr":[[19.835,72.7953],[19.822003,72.794745],[19.785664,72.792943],[19.77,72.7922]],"pts":[{"id":"bullet","name":"Boisar Bullet Train Station","cat":"rail","lat":19.788473,"lon":72.793073,"edge":[19.80086,72.798931],"km":1.5,"road":"3.9","time":"11","note":"Station on the Boisar\u2013Chillar road (SH-32) at Man/Betegaon. BKC Mumbai about 36 min by bullet train.","show":"all"},{"id":"depot","name":"Bullet Train Line & Depot","cat":"rail","lat":19.802284,"lon":72.793767,"edge":[19.802098,72.797957],"km":0.44,"road":"3.4","time":"8","note":"The bullet train depot and main viaduct run north\u2013south about 0.4 km west of the land.","show":"near"},{"id":"boisar","name":"Boisar Railway Station","cat":"rail","lat":19.79861,"lon":72.761495,"edge":[19.801866,72.797957],"km":3.84,"road":"7.5","time":"16","note":"Western Railway suburban and long-distance trains.","show":"all"},{"id":"interchange","name":"Expressway Exit (Palghar Interchange)","cat":"road","lat":19.69897,"lon":72.860687,"edge":[19.797032,72.810879],"km":12.05,"road":"17.8","time":"32","note":"Nearest entry and exit on the Delhi\u2013Mumbai Expressway, on the Manor\u2013Palghar road (NH-160A).","show":"far"},{"id":"chillar","name":"NH-48 Highway (Chillar Phata)","cat":"road","lat":19.770044,"lon":72.914576,"edge":[19.80295,72.814696],"km":11.08,"road":"17.2","time":"26","note":"Mumbai\u2013Ahmedabad National Highway, straight along SH-32.","show":"far"},{"id":"dmart","name":"DMart Boisar","cat":"life","lat":19.781765,"lon":72.789178,"edge":[19.80086,72.798931],"km":2.35,"road":"3.8","time":"8","note":"Supermarket on SH-32 beside the bullet train station.","show":"mid+"},{"id":"hospital","name":"Varad Multispeciality Hospital","cat":"life","lat":19.795039,"lon":72.76057,"edge":[19.801866,72.797957],"km":3.99,"road":"7.2","time":"13","note":"One of several multispeciality hospitals in Boisar town.","show":"mid"},{"id":"happinest","name":"Mahindra Happinest Township","cat":"life","lat":19.770425,"lon":72.772216,"edge":[19.800996,72.798729],"km":4.38,"road":"6.7","time":"13","note":"Branded township by Mahindra Lifespaces.","show":"mid"},{"id":"midc","name":"Tarapur MIDC","cat":"work","lat":19.793138,"lon":72.736316,"edge":[19.801866,72.797957],"km":6.53,"road":"9.0","time":"19","note":"Large industrial estate. Boisar is the biggest industrial suburb of the Mumbai region.","show":"far"},{"id":"taps","name":"Tarapur Atomic Power Station","cat":"work","lat":19.832097,"lon":72.661701,"edge":[19.810207,72.798735],"km":14.56,"road":"20.7","time":"39","note":"Tarapur Atomic Power Station and BARC facilities.","show":"far"},{"id":"vadhavan","name":"Vadhavan Port","cat":"work","lat":19.930541,"lon":72.651504,"edge":[19.810207,72.798735],"km":20.38,"road":"27.0","time":"54","note":"Upcoming deep-water port, \u20b976,220 crore. Phase 1 targeted around 2029\u201330.","show":"far"},{"id":"palghar","name":"Palghar Railway Station","cat":"rail","lat":19.697659,"lon":72.771963,"edge":[19.797156,72.810167],"km":11.72,"road":"17.8","time":"36","note":"Palghar, the district headquarters.","show":"far"},{"id":"temple","name":"Mahajai Devi Mandir","cat":"life","lat":19.798385,"lon":72.812923,"edge":[19.799462,72.811511],"km":0.19,"road":"1.1","time":"","note":"Village temple at Mahagaon, beside the land.","show":"near"}],"r5":[19.8022695,72.8036848],"plots":[[1,461.95],[2,437.38],[3,411.52],[4,419.97],[5,457.52],[6,495.06],[7,504.93],[8,441.34],[9,396.44],[10,1445.14],[11,842.23],[12,860.85],[13,572.77],[14,500],[15,500],[16,500],[17,500],[18,551.68],[19,524.4],[20,500],[21,500],[22,684],[23,612.95],[24,568.78],[25,640.5],[26,640.5],[27,937.38],[28,785.47],[29,444.02],[30,444.02],[31,444.02],[32,444.02],[33,444.02],[34,444.02],[35,444.02],[36,444.02],[37,444.02],[38,621.84],[39,865.94],[40,400],[41,400],[42,400],[43,400],[44,400],[45,393.35],[46,521.88],[47,400],[48,400],[49,400],[50,400],[51,400],[52,400],[53,400],[54,400],[55,347.04],[56,683.18],[57,400],[58,400],[59,400],[60,400],[61,400],[62,400],[63,634.07],[64,570.32],[65,400],[66,400],[67,400],[68,400],[69,400],[70,400],[71,656.42],[72,469.86],[73,400],[74,400],[75,1591.12]]};
+const CAT={rail:'#0aa1dd',road:'#9be15d',life:'#ff6b9a',work:'#c9a0ff'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const km=v=>v<1?Math.round(v*1000)+' m':v.toFixed(v<100?1:0)+' km';
+
+/* distance table */
+const CC={...CAT,mroad:'#ff9f1c'};
+const rows=D.pts.map(p=>({c:p.cat,name:p.name,note:p.note,st:p.id==='temple'?'Next to land':km(p.km),k:parseFloat(p.road),rd:p.road+' km',t:p.time}))
+ .concat([
+  {c:'mroad',name:'Mahagaon Road',note:'Village road to Boisar; reaches the land on its southern side.',st:'0 m',k:0,rd:'0 km',t:''},
+  {c:'mroad',name:'SH-32 Boisar–Chillar State Highway',note:'Main east–west highway, joined near DMart and the bullet train station.',st:'1.6 km',k:3.8,rd:'3.8 km',t:'8'},
+  {c:'road',name:'Delhi–Mumbai Expressway (main line)',note:'Passes 3.6 km east of the land near Kirat, with no exit there. Use the Palghar Interchange.',st:'3.6 km',k:17.75,rd:'17.8 km to exit',t:'32'}
+ ]).sort((a,b)=>a.k-b.k);
+document.querySelector('#dist tbody').innerHTML=rows.map(r=>`<tr><td class="place"><b><span class="cat" style="background:${CC[r.c]}"></span>${esc(r.name)}</b><span>${esc(r.note)}</span></td><td class="r num" data-l="Straight line">${esc(r.st)}</td><td class="r num" data-l="By road">${esc(r.rd)}</td><td class="r num" data-l="Drive">${r.t?esc(r.t)+' min':''}</td></tr>`).join('');
+
+/* layout stats */
+const pl=D.plots, tot=pl.reduce((s,p)=>s+p[1],0), sqft=x=>x*10.7639, fmt=(x,d=0)=>x.toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const road=16736.54,rg=3827.35,am=3919.17,all=tot+road+rg+am;
+document.getElementById('stats').innerHTML=[
+ [pl.length,'plots'],[fmt(sqft(tot)),'sq ft of plots'],[fmt(all/4046.856,1),'acres in layout'],[fmt(Math.min(...pl.map(p=>p[1])),0)+'–'+fmt(Math.max(...pl.map(p=>p[1])),0),'sq m per plot']
+].map(([b,s])=>`<div><b class="num">${b}</b><span>${s}</span></div>`).join('');
+const bk=[['Under 400 sq m',p=>p<400],['400 sq m exactly',p=>p===400],['401–450 sq m',p=>p>400&&p<=450],['451–500 sq m',p=>p>450&&p<=500],['501–650 sq m',p=>p>500&&p<=650],['651–1,000 sq m',p=>p>650&&p<=1000],['Over 1,000 sq m',p=>p>1000]];
+const cnt=bk.map(([l,f])=>[l,pl.filter(p=>f(p[1])).length]),mx=Math.max(...cnt.map(c=>c[1]));
+document.getElementById('bars').innerHTML=cnt.map(([l,n])=>`<div class="bar"><span>${l}</span><i style="width:${n/mx*100}%"></i><span class="n num">${n}</span></div>`).join('');
+document.getElementById('parts').innerHTML=[['Plots (net)',tot],['Internal roads',road],['Amenity area',am],['Recreational open space',rg]].map(([l,v])=>`<tr><td>${l}</td><td class="r num">${fmt(v,0)}</td><td class="r num">${fmt(sqft(v),0)}</td><td class="r num">${(v/all*100).toFixed(1)}%</td></tr>`).join('')+`<tr><td><b>Total layout</b></td><td class="r num"><b>${fmt(all,0)}</b></td><td class="r num"><b>${fmt(sqft(all),0)}</b></td><td class="r num">100%</td></tr>`;
+document.getElementById('pgrid').innerHTML=pl.map(([n,a])=>`<div><b>Plot ${n}</b><span class="num">${fmt(a,2)} m² · ${fmt(sqft(a),0)} ft²</span></div>`).join('');
+
+/* map */
+const map=L.map('map',{zoomControl:false,zoomSnap:.25,minZoom:11,maxZoom:17.5,attributionControl:false,maxBounds:L.latLngBounds(D.bounds.region).pad(.6)});
+map.setView([19.80,72.80],13);
+L.control.zoom({position:'topright'}).addTo(map);
+L.imageOverlay('region.jpg',D.bounds.region).addTo(map);
+L.imageOverlay('site.jpg',D.bounds.site).addTo(map);
+L.polyline(D.exp,{color:'#9be15d',weight:5,opacity:.9}).addTo(map);
+L.polyline(D.sh32,{color:'#ff9f1c',weight:4,opacity:.85}).addTo(map);
+L.polyline(D.mahagaonRd,{color:'#ff9f1c',weight:4,opacity:.95}).addTo(map);
+L.polyline(D.mahsr,{color:'#ffffff',weight:6,opacity:.9}).addTo(map);
+L.polyline(D.mahsr,{color:'#0aa1dd',weight:6,dashArray:'10 10',opacity:1}).addTo(map);
+const site=L.polygon(D.site,{color:'#f2b705',weight:3,fillColor:'#f2b705',fillOpacity:.22}).addTo(map);
+const sl=L.tooltip({permanent:true,direction:'center',className:'sitelab'}).setLatLng(site.getBounds().getCenter()).setContent('352 acres').addTo(map);
+const rlabs=[[19.8240,72.8495,'Expressway'],[19.7922,72.7800,'Mahagaon Rd'],[19.7770,72.8250,'SH-32 to Chillar / NH-48'],[19.8300,72.7958,'Bullet train line']];
+rlabs.forEach(([a,b,t])=>L.tooltip({permanent:true,direction:'right',className:'rlab',offset:[6,0]}).setLatLng([a,b]).setContent(t).addTo(map));
+const DIR={bullet:'left',depot:'left',boisar:'top',hospital:'bottom',interchange:'right',chillar:'left',dmart:'left',happinest:'bottom',midc:'left',taps:'right',vadhavan:'right',palghar:'right',temple:'right'};
+const items=D.pts.map(p=>{
+  const line=L.polyline([p.edge,[p.lat,p.lon]],{color:'#d6127e',weight:3,dashArray:'7 6'}).addTo(map);
+  const m=L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:CAT[p.cat],fillOpacity:1}).addTo(map);
+  const t=p.id==='temple'?'next to land':km(p.km);
+  m.bindTooltip(`${esc(p.name)} · <b>${t}</b>`,{permanent:true,direction:DIR[p.id]||'right',className:'lab',offset:DIR[p.id]==='left'?[-8,0]:DIR[p.id]==='top'?[0,-8]:DIR[p.id]==='bottom'?[0,8]:[8,0]});
+  m.bindPopup(`<b>${esc(p.name)}</b><br>${t} straight line · ${esc(p.road)} km by road${p.time?' · '+esc(p.time)+' min':''}<br>${esc(p.note)}`);
+  return {p,line,m};
+});
+L.circleMarker(D.r5,{radius:5,color:'#13242e',weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip('R5 Farms (road distances start here)',{direction:'right',className:'lab'}).addTo(map);
+const showFor=z=>items.forEach(({p,line,m})=>{
+  const on=p.show==='all'||(p.show==='near'&&z>=13.5)||(p.show==='far'&&z<13.2)||(p.show==='mid'&&z>=12.8&&z<14.5)||(p.show==='mid+'&&z>=12.8);
+  const tt=m.getTooltip(); if(tt){on?m.openTooltip():m.closeTooltip()}
+  line.setStyle({opacity:on?1:0});
+});
+let slOn=true;
+map.on('zoomend',()=>{const z=map.getZoom();showFor(z);const want=z>=12.8;if(want!==slOn){want?sl.addTo(map):map.removeLayer(sl);slOn=want}});
+const pad=()=>innerWidth>760?{paddingTopLeft:[360,20],paddingBottomRight:[20,20]}:{padding:[16,16]};
+const V={
+  site:()=>map.fitBounds(L.latLngBounds(D.site).extend([19.8023,72.7938]).pad(.06),pad()),
+  near:()=>{const b=L.latLngBounds(D.site).extend([19.7885,72.7931]).extend([19.7986,72.7615]);if(innerWidth>600)b.extend([19.8030,72.8489]);map.fitBounds(b.pad(.04),pad())},
+  region:()=>map.fitBounds(L.latLngBounds(D.pts.map(p=>[p.lat,p.lon])).pad(.03),pad())
+};
+['site','near','region'].forEach(k=>document.getElementById('v-'+k).addEventListener('click',()=>{
+  document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',String(b.id==='v-'+k)));V[k]();
+}));
+V.near(); map.fire('zoomend');
+new ResizeObserver(()=>map.invalidateSize()).observe(document.getElementById('map'));
+}
+</script>
+</body>
+</html>
