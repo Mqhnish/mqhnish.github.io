@@ -1,5 +1,6 @@
 /**
- * Colour themes. Each palette is a dark base plus two accents (light mode derives a paper version):
+ * Colour themes. Each palette is a twilight sky (`bg` at the top, `mid` towards the horizon) plus two
+ * accents; light mode, and the pale lower sections, derive a daylight version:
  * `accent` does almost all the work (script, numbers band, BUY key, screen highlights),
  * `accent2` is the rare second colour (SELL key, asks, hover details).
  * Everything that draws colour (CSS, the 3D materials, the screen programs, the trail)
@@ -9,6 +10,7 @@ export interface Theme {
   id: string;
   name: string;
   bg: string;
+  mid: string;
   raise: string;
   ink: string;
   dim: string;
@@ -25,57 +27,61 @@ export const themes: Theme[] = [
   {
     id: 'ice',
     name: 'Ice',
-    bg: '#06080b',
-    raise: '#0f141a',
-    ink: '#eef4f8',
-    dim: '#98a4ad',
-    faint: '#505a62',
-    line: 'rgba(238,244,248,0.14)',
+    bg: '#1c2b86',
+    mid: '#3d45b8',
+    raise: '#2a3a9c',
+    ink: '#f4f8ff',
+    dim: '#ccd6fb',
+    faint: '#bcc8f6',
+    line: 'rgba(244,248,255,0.22)',
     accent: '#3df6ff',
-    onAccent: '#06080b',
+    onAccent: '#0b1240',
     accent2: '#ff5ab8',
     light: false,
   },
   {
     id: 'violet',
     name: 'Violet',
-    bg: '#09070d',
-    raise: '#13101a',
-    ink: '#f3effa',
-    dim: '#a49eb0',
-    faint: '#585268',
-    line: 'rgba(243,239,250,0.14)',
-    accent: '#b98cff',
-    onAccent: '#09070d',
+    bg: '#34208a',
+    mid: '#5735ab',
+    raise: '#43309c',
+    ink: '#f8f4ff',
+    dim: '#ddd2fb',
+    faint: '#d2c6f8',
+    line: 'rgba(248,244,255,0.22)',
+    accent: '#d6bcff',
+    onAccent: '#1c0f4a',
     accent2: '#7dffc8',
     light: false,
   },
   {
     id: 'acid',
     name: 'Acid',
-    bg: '#0a0a0a',
-    raise: '#141414',
-    ink: '#f5f5f0',
-    dim: '#a3a39b',
-    faint: '#5c5c57',
-    line: 'rgba(245,245,240,0.14)',
+    bg: '#0c4a45',
+    mid: '#125f56',
+    raise: '#145a53',
+    ink: '#f6fbf4',
+    dim: '#c9e2da',
+    faint: '#c0ddd2',
+    line: 'rgba(246,251,244,0.22)',
     accent: '#d4ff3a',
-    onAccent: '#0a0a0a',
-    accent2: '#ff8a9e',
+    onAccent: '#06231f',
+    accent2: '#ff9fb0',
     light: false,
   },
   {
     id: 'ember',
     name: 'Ember',
-    bg: '#0c0908',
-    raise: '#17110f',
-    ink: '#f7efe8',
-    dim: '#ab9f97',
-    faint: '#5f5550',
-    line: 'rgba(247,239,232,0.14)',
-    accent: '#ff5a1f',
-    onAccent: '#0c0908',
-    accent2: '#ffb4c8',
+    bg: '#6a1740',
+    mid: '#8a2743',
+    raise: '#7f2449',
+    ink: '#fff6f0',
+    dim: '#f7d3d3',
+    faint: '#f5c9cf',
+    line: 'rgba(255,246,240,0.22)',
+    accent: '#ffb45e',
+    onAccent: '#33081d',
+    accent2: '#ffa6d2',
     light: false,
   },
 ];
@@ -150,11 +156,12 @@ function toLight(t: Theme): Theme {
   const n = parseInt(ink.slice(1), 16);
   return {
     ...t,
-    bg: oklch(0.955, 0.008, h1),
-    raise: oklch(0.925, 0.01, h1),
+    bg: oklch(0.965, 0.014, h1),
+    mid: oklch(0.9, 0.05, h2),
+    raise: oklch(0.99, 0.006, h1),
     ink,
     dim: oklch(0.44, 0.014, h1),
-    faint: oklch(0.66, 0.012, h1),
+    faint: oklch(0.47, 0.014, h1),
     line: `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},0.14)`,
     accent: oklch(0.62, Math.max(0.13, Math.min(c1, 0.2)), h1),
     onAccent: ink,
@@ -164,29 +171,31 @@ function toLight(t: Theme): Theme {
 }
 
 /**
- * A dark theme from one random hue and a partner picked by a colour-wheel rule
+ * A twilight theme from one random hue and a partner picked by a colour-wheel rule
  * (complementary, split-complementary, triadic or analogous). Both accents stay light enough
- * to read on the dark base; the base and the text carry a faint tint of the main hue.
+ * to read on the sky, whose hue sits a third of the way round towards the partner.
  */
 export function randomTheme(): Theme {
   const h1 = Math.random() * 360;
   const rules = [180, 150, 210, 120, 240, 40, -40];
   const h2 = (h1 + rules[Math.floor(Math.random() * rules.length)] + (Math.random() * 16 - 8) + 360) % 360;
-  const bg = oklch(0.15, 0.014, h1);
+  const sky = h1 + 60; // far enough from the accent that the two never blur together
+  const bg = oklch(0.33, 0.13, sky);
   const ink = oklch(0.97, 0.01, h1);
   const n = parseInt(ink.slice(1), 16);
   return {
     id: 'random',
     name: 'Shuffled',
     bg,
-    raise: oklch(0.2, 0.018, h1),
+    mid: oklch(0.4, 0.14, sky),
+    raise: oklch(0.38, 0.13, sky),
     ink,
-    dim: oklch(0.74, 0.018, h1),
-    faint: oklch(0.47, 0.016, h1),
-    line: `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},0.14)`,
-    accent: oklch(0.85, 0.21, h1),
-    onAccent: bg,
-    accent2: oklch(0.74, 0.18, h2),
+    dim: oklch(0.88, 0.035, sky),
+    faint: oklch(0.8, 0.05, sky),
+    line: `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},0.22)`,
+    accent: oklch(0.88, 0.19, h1),
+    onAccent: oklch(0.2, 0.06, sky),
+    accent2: oklch(0.8, 0.16, h2),
     light: false,
   };
 }
@@ -194,7 +203,7 @@ export function randomTheme(): Theme {
 function storedCustom(): Theme | null {
   try {
     const t = JSON.parse(stored(CUSTOM) ?? 'null');
-    return t && t.id === 'random' ? (t as Theme) : null;
+    return t && t.id === 'random' && t.mid ? (t as Theme) : null;
   } catch {
     return null;
   }
@@ -210,6 +219,12 @@ export let mode: 'dark' | 'light' =
 /** the colours actually on screen (palette run through the mode) */
 export let current: Theme = mode === 'light' ? toLight(palette) : palette;
 
+/** the same hue at a lightness that reads as small text */
+function textShade(hex: string, L: number) {
+  const [, c, h] = toOklch(hex);
+  return oklch(L, Math.min(c, 0.18), h);
+}
+
 export function applyTheme(which: string | Theme, nextMode: 'dark' | 'light' = mode) {
   if (typeof which !== 'string') palette = which;
   else palette = themes.find((t) => t.id === which) ?? ((which === 'random' && storedCustom()) || palette);
@@ -217,18 +232,23 @@ export function applyTheme(which: string | Theme, nextMode: 'dark' | 'light' = m
   current = mode === 'light' ? toLight(palette) : palette;
   const r = document.documentElement;
   const s = r.style;
-  s.setProperty('--bg', current.bg);
-  s.setProperty('--bg-raise', current.raise);
-  s.setProperty('--ink', current.ink);
-  s.setProperty('--ink-dim', current.dim);
-  s.setProperty('--ink-faint', current.faint);
-  s.setProperty('--line', current.line);
-  s.setProperty('--lime', current.accent);
-  s.setProperty('--lime-ink', current.onAccent);
-  s.setProperty('--pink', current.accent2);
-  // small accent-coloured text: on paper it needs a darker shade of the accent to stay readable
-  const [, tc, th] = toOklch(current.accent);
-  s.setProperty('--lime-text', current.light ? oklch(0.5, Math.max(0.12, Math.min(tc, 0.18)), th) : current.accent);
+  const day = toLight(palette);
+  // `--d-*` is the daylight version, which the pale lower sections use in either mode (see .more in the css)
+  for (const [t, pre] of [[current, '--'], [day, '--d-']] as const) {
+    s.setProperty(`${pre}bg`, t.bg);
+    s.setProperty(`${pre}bg-mid`, t.mid);
+    s.setProperty(`${pre}bg-raise`, t.raise);
+    s.setProperty(`${pre}ink`, t.ink);
+    s.setProperty(`${pre}ink-dim`, t.dim);
+    s.setProperty(`${pre}ink-faint`, t.faint);
+    s.setProperty(`${pre}line`, t.line);
+    s.setProperty(`${pre}lime`, t.accent);
+    s.setProperty(`${pre}lime-ink`, t.onAccent);
+    s.setProperty(`${pre}pink`, t.accent2);
+    // small accent-coloured text: darker shades on paper, a paler second accent on the sky
+    s.setProperty(`${pre}lime-text`, t.light ? textShade(t.accent, 0.47) : t.accent);
+    s.setProperty(`${pre}pink-text`, textShade(t.accent2, t.light ? 0.47 : 0.87));
+  }
   r.dataset.theme = current.id;
   r.classList.toggle('is-light', current.light);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', current.bg);

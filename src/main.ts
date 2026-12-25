@@ -155,27 +155,33 @@ function setupTerminal(t: Terminal) {
     last = now;
   });
 
+  let entered = false; // crossing the breakpoint rebuilds everything below, but the entrance plays once
   const mm = gsap.matchMedia();
   mm.add(
     { desktop: '(min-width: 821px)', mobile: '(max-width: 820px)' },
     (ctx) => {
       const { desktop } = ctx.conditions as { desktop: boolean };
+      canvas.classList.remove('is-front'); // a resize mid-band would leave it stuck
       // the phone layout on a squarer window (tablet, narrow desktop pane) has room for a bigger device
       const roomy = !desktop && window.innerWidth / window.innerHeight > 0.75 ? 1.14 : 1;
-      const hero: Pose = desktop
+      const tall = window.innerWidth < window.innerHeight; // the device goes above the name, not beside it
+      const hero: Pose = desktop && !tall
         ? { px: 0.3, py: -0.1, s: 0.9, rx: 0.14, ry: -0.5, rz: 0.08 }
-        : { px: 0.03, py: roomy > 1 ? -0.24 : -0.16, s: roomy > 1 ? 0.62 * roomy : 0.58, rx: 0.1, ry: -0.36, rz: 0.06 };
+        : { px: 0.03, py: roomy > 1 ? -0.24 : -0.19, s: roomy > 1 ? 0.62 * roomy : 0.56, rx: 0.1, ry: -0.36, rz: 0.06 };
       const work: Pose = desktop
         ? { px: 0.25, py: 0, s: 0.92, rx: 0.06, ry: -0.3, rz: 0.02 }
         : { px: 0, py: -0.24, s: 0.68 * roomy, rx: 0.05, ry: -0.16, rz: 0 };
 
-      if (!reduced) {
+      if (!reduced && !entered && window.scrollY < window.innerHeight * 0.5) {
         // entrance: rises in and settles, once, on load
         Object.assign(t.pose, { ...hero, py: hero.py + 0.9, ry: hero.ry - 1.6, rz: -0.3 });
         gsap.to(t.pose, { ...hero, duration: 1.8, ease: 'expo.out', delay: 0.35 });
+        // it arrives in pieces and snaps together
+        gsap.fromTo(t, { intro: 1 }, { intro: 0, duration: 1.5, ease: 'expo.inOut', delay: 0.7 });
       } else {
         Object.assign(t.pose, hero);
       }
+      entered = true;
 
       if (desktop) {
         // desktop: the device stays in front of the lime band the whole way through, parks in the open
@@ -221,6 +227,13 @@ function setupTerminal(t: Terminal) {
           scrollTrigger: { trigger: '.numbers', start: 'bottom 75%', end: 'bottom 25%', scrub: true },
         });
       }
+
+      // between the numbers and the first project it opens up to show what's inside, then closes
+      gsap
+        .timeline({ defaults: { ease: 'sine.inOut', immediateRender: false }, scrollTrigger: { trigger: '.work', start: 'top 90%', end: 'top -45%', scrub: 0.4 } })
+        .fromTo(t, { explode: 0 }, { explode: 1 })
+        .to(t, { explode: 1, duration: 0.25 })
+        .to(t, { explode: 0 });
 
       // leaving the work section: the device sinks and fades out instead of being cut off by the next section
       gsap.fromTo(t.pose, { ...work }, {

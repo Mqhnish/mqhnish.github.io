@@ -9,6 +9,8 @@
   --lime-ink: #0a0a0a;
   --lime-text: var(--lime);
   --pink: #ff8a9e;
+  --pink-text: var(--pink);
+  --bg-mid: var(--bg);
 
   --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace; /* only inside the terminal's screen now */
@@ -168,6 +170,50 @@ main > section {
 }
 
 /* ---------- ambience + cursor ---------- */
+/* twilight: the sky lifts from --bg to --bg-mid, with both accents glowing low on the right, behind the
+   device. The left, where the text sits, never gets brighter than --bg-mid, so contrast holds. */
+.dusk {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(168deg, var(--bg) 8%, var(--bg-mid) 88%);
+}
+.dusk i {
+  position: absolute;
+  border-radius: 50%;
+}
+.dusk i:nth-child(1) {
+  width: 95vmax;
+  height: 95vmax;
+  right: -34vmax;
+  bottom: -52vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--pink) 88%, #fff), color-mix(in srgb, var(--pink) 48%, transparent) 45%, transparent);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.dusk i:nth-child(2) {
+  width: 60vmax;
+  height: 60vmax;
+  right: -12vmax;
+  top: -12vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lime) 50%, transparent), transparent);
+  animation: drift 34s ease-in-out infinite alternate-reverse;
+}
+html.is-light .dusk i {
+  opacity: 0.5;
+}
+@keyframes drift {
+  to {
+    transform: translate3d(-7vmax, 4vmax, 0) scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dusk i {
+    animation: none;
+  }
+}
+
 .sky {
   position: fixed;
   inset: 0;
@@ -254,7 +300,7 @@ html.is-grabbing * {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--line);
@@ -391,6 +437,7 @@ html.is-grabbing * {
   overflow: hidden;
   border-block: 1px solid var(--line);
   padding: var(--s2) 0;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
   color: var(--ink-dim);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
@@ -408,11 +455,14 @@ html.is-grabbing * {
   font-weight: 600;
   color: var(--ink);
 }
+.ticker__track i {
+  text-transform: none; /* uppercase turns µs into MS, a thousand times slower */
+}
 .ticker__track .up {
   color: var(--lime-text);
 }
 .ticker__track .dn {
-  color: var(--pink);
+  color: var(--pink-text);
 }
 @keyframes tape {
   to {
@@ -497,11 +547,12 @@ html.is-grabbing * {
 }
 
 .hero__lede {
-  max-width: 30ch;
+  max-width: 34ch;
+  text-wrap: balance;
   font-size: clamp(18px, 1.6vw, 22px);
   line-height: 1.4;
   font-weight: 500;
-  margin-top: clamp(48px, 7vw, 96px);
+  margin-top: clamp(48px, 11vw, 96px); /* clears the underline */
   color: var(--ink);
 }
 
@@ -516,6 +567,12 @@ html.is-grabbing * {
   flex: 1;
   height: 1px;
   background: var(--line);
+}
+.hero__live {
+  /* it sits on the brightest part of the sky */
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
 }
 .hero__live b {
   color: var(--lime-text);
@@ -560,9 +617,10 @@ html.is-grabbing * {
 .watch {
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--bg-raise) 88%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
   padding: var(--s5);
 }
 .offers__head,
@@ -589,7 +647,7 @@ html.is-grabbing * {
 }
 .offers__rows .no {
   font-weight: 400;
-  color: var(--pink);
+  color: var(--pink-text);
 }
 .offers__rows li:not(.offers__fill) span {
   text-decoration: line-through;
@@ -988,8 +1046,28 @@ number-flow {
   background: var(--bg);
   padding: var(--s10) var(--gutter);
 }
+/* daylight: these two sections always use the pale version of the palette */
+.more,
+.about {
+  --bg: var(--d-bg);
+  --bg-mid: var(--d-bg-mid);
+  --bg-raise: var(--d-bg-raise);
+  --ink: var(--d-ink);
+  --ink-dim: var(--d-ink-dim);
+  --ink-faint: var(--d-ink-faint);
+  --line: var(--d-line);
+  --lime: var(--d-lime);
+  --lime-ink: var(--d-lime-ink);
+  --lime-text: var(--d-lime-text);
+  --pink: var(--d-pink);
+  --pink-text: var(--d-pink-text);
+  color: var(--ink);
+}
 .more {
-  border-top: 1px solid var(--line);
+  background: linear-gradient(var(--bg), var(--bg-mid));
+}
+.about {
+  background: linear-gradient(var(--bg-mid), var(--bg) 60%);
 }
 .more__grid {
   list-style: none;
@@ -1038,6 +1116,7 @@ number-flow {
   gap: var(--s3);
   height: 100%;
   padding: var(--s6) var(--s5);
+  background: color-mix(in srgb, var(--bg-raise) 60%, transparent);
   text-decoration: none;
   overflow: hidden;
   isolation: isolate;
@@ -1063,7 +1142,7 @@ number-flow {
   line-height: 1.1;
 }
 .more__item .mono {
-  color: var(--pink);
+  color: var(--pink-text);
 }
 .more__item p:last-child {
   color: var(--ink-dim);
@@ -1087,7 +1166,7 @@ number-flow {
   height: 48px;
   margin-bottom: var(--s3);
   overflow: visible;
-  color: var(--ink-faint);
+  color: var(--lime-text);
   transition: color 240ms ease;
 }
 .more__art .g {
@@ -1120,7 +1199,7 @@ number-flow {
     opacity: 1;
   }
   .more__in:hover .more__art {
-    color: var(--lime-text);
+    color: var(--pink-text);
   }
   .more__in:hover .g--b {
     transform: translateX(-24px);
@@ -1238,10 +1317,10 @@ number-flow {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  color: var(--lime) !important;
+  color: var(--lime-text) !important;
 }
 .about__lit .w {
-  color: color-mix(in srgb, var(--ink) 28%, var(--bg));
+  color: color-mix(in srgb, var(--ink) 38%, var(--bg));
   transition: color 200ms ease;
 }
 .about__lit .w.on {
@@ -1357,15 +1436,14 @@ number-flow {
 }
 @media (hover: hover) and (pointer: fine) {
   .contact__links a:hover {
-    color: var(--pink);
+    color: var(--pink-text);
     border-color: var(--pink);
   }
 }
 .foot {
-  display: flex;
-  justify-content: space-between;
+  display: flex; /* both lines stay left: the bottom right is the brightest part of the sky */
   flex-wrap: wrap;
-  gap: var(--s3);
+  gap: var(--s3) var(--s6);
   color: var(--ink-faint);
   border-top: 1px solid var(--line);
   padding-top: var(--s5);
@@ -1386,6 +1464,12 @@ number-flow {
   .project__stats span,
   .ticker {
     letter-spacing: 0.03em;
+  }
+}
+/* side by side with the device: wrap before running under it */
+@media (min-width: 821px) and (min-aspect-ratio: 1/1) {
+  .hero__tag {
+    max-width: 52%;
   }
 }
 @media (max-width: 820px) {
@@ -1415,9 +1499,12 @@ number-flow {
     margin-top: var(--s5);
   }
   .project__card {
-    background: var(--bg);
-    padding-top: var(--s5);
-    box-shadow: 0 -40px 40px var(--bg);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: var(--s5) var(--s4);
   }
 }
 

@@ -14,6 +14,9 @@ import { skyLight } from './sky';
 /**
  * The pocket trading terminal. GSAP drives `pose` from scroll; the render loop
  * eases towards it and layers pointer tilt, a slow float and a drag spring on top.
+ *
+ * The shell is see-through: a glass tray and a glass front with a circuit board between them. The parts
+ * sit in five layers, so `explode` (0..1) can pull the device apart along its depth and close it again.
  */
 export interface Pose {
   px: number; // horizontal position as a fraction of viewport width, 0 = centre
@@ -89,35 +92,154 @@ const label = (text: string, color: string, size = 40) =>
   textTexture([{ text, color, font: `700 ${size * 2}px "JetBrains Mono", monospace`, y: 100 }], 512, 192);
 
 /* ---------- materials ---------- */
-const M = {
-  body: new THREE.MeshPhysicalMaterial({
-    color: '#0b0b0c',
-    roughness: 0.2,
+// Glass is lit from behind by whatever opaque parts it covers (three.js renders those first and bends them).
+// Glass can't see other glass or the page's own HTML, so a copy of the sky is slipped behind it (skyBehindGlass).
+const glass = (o: THREE.MeshPhysicalMaterialParameters) =>
+  new THREE.MeshPhysicalMaterial({
+    transmission: 1,
+    roughness: 0.08,
     metalness: 0,
+    ior: 1.35,
+    thickness: 0.35,
     clearcoat: 1,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 1,
-  }),
-  plate: new THREE.MeshPhysicalMaterial({ color: '#070708', roughness: 0.62, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.5 }),
+    clearcoatRoughness: 0.04,
+    ...o,
+  });
+
+const M = {
+  shell: glass({ roughness: 0.1, thickness: 0.22, ior: 1.22, envMapIntensity: 0.7, iridescence: 0.35, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 120, iridescenceThicknessMaximum: 420 }),
+  key: glass({ roughness: 0.42, thickness: 0.2, ior: 1.45 }),
+  key2: glass({ roughness: 0.42, thickness: 0.2, ior: 1.45 }),
+  gem1: glass({ ior: 1.5, thickness: 0.6, dispersion: 4 }),
+  gem2: glass({ ior: 1.5, thickness: 0.6, dispersion: 4 }),
   chrome: new THREE.MeshStandardMaterial({ color: '#f3f3ee', roughness: 0.07, metalness: 1, envMapIntensity: 1.3 }),
-  key: new THREE.MeshPhysicalMaterial({ color: '#121214', roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
+  gold: new THREE.MeshStandardMaterial({ color: '#ffd48a', roughness: 0.22, metalness: 1, envMapIntensity: 1.2 }),
   lime: new THREE.MeshPhysicalMaterial({ color: '#d4ff3a', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.04 }),
   pink: new THREE.MeshPhysicalMaterial({ color: '#ff8a9e', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.04 }),
-  dark: new THREE.MeshStandardMaterial({ color: '#030303', roughness: 0.7 }),
-  glass: new THREE.MeshPhysicalMaterial({
-    color: '#ffffff',
+  dark: new THREE.MeshPhysicalMaterial({ color: '#0b0d1c', roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+  board: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, metalness: 0.1, emissive: '#ffffff', emissiveIntensity: 0.55 }),
+  film: new THREE.MeshPhysicalMaterial({
+    color: '#000000', // only its reflections show, so a passing light can't grey out the screen
+    specularIntensity: 0.5,
     roughness: 0.0,
     metalness: 0,
     transparent: true,
     opacity: 0.06,
-    clearcoat: 1,
-    envMapIntensity: 1.6,
-    // thin-film sheen: the glass picks up a faint oil-slick rainbow from the studio lights
+    envMapIntensity: 0.35,
+    // thin-film sheen: the screen picks up a faint oil-slick rainbow from the studio lights
     iridescence: 1,
     iridescenceIOR: 1.32,
-    iridescenceThicknessRange: [160, 560],
+    iridescenceThicknessMinimum: 160, iridescenceThicknessMaximum: 560,
   }),
 };
+const GLASS = [M.shell, M.key, M.key2, M.gem1, M.gem2];
+
+/**
+ * The canvas is transparent, so glass would have nothing to bend. This draws the page's twilight across
+ * the frame, but only into the buffer that glass looks through: in the visible pass it writes no colour.
+ */
+const skyBehindGlass = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  new THREE.ShaderMaterial({
+    uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } },
+    vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+    fragmentShader: `
+      varying vec2 v; uniform vec3 a, b, c1, c2;
+      void main() {
+        vec3 c = mix(b, a, v.y);
+        c = mix(c, c2, smoothstep(0.75, 0.0, distance(v, vec2(0.9, 0.05))) * 0.85);
+        c = mix(c, c1, smoothstep(0.65, 0.0, distance(v, vec2(0.85, 1.0))) * 0.6);
+        // soft diagonal light bands: they slide as a piece turns, which is what reads as glass
+        float band = smoothstep(0.55, 1.0, sin((v.x * 1.6 + v.y) * 21.0));
+        gl_FragColor = vec4(c + band * 0.32, 0.88);
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  }),
+);
+skyBehindGlass.frustumCulled = false;
+skyBehindGlass.renderOrder = -10;
+
+/* ---------- circuit board ---------- */
+const BW = 2.42;
+const BH = 3.62;
+/** Copper traces, in board units: each leaves the processor, bends once at 45 degrees and ends at a pad. */
+const TRACES: THREE.Vector2[][] = Array.from({ length: 34 }, (_, i) => {
+  const side = i % 2 ? 1 : -1;
+  const lane = Math.floor(i / 2);
+  const y0 = 0.3 - lane * 0.045;
+  const y1 = 1.6 - lane * 0.2;
+  const x0 = side * 0.3;
+  const x1 = side * (0.62 + ((lane * 7) % 5) * 0.13);
+  const bend = Math.min(Math.abs(y1 - y0), Math.abs(x1 - x0) * 0.9);
+  const xb = x1 - side * 0.02;
+  return [
+    new THREE.Vector2(x0, y0),
+    new THREE.Vector2(xb - side * bend, y0),
+    new THREE.Vector2(xb, y0 + Math.sign(y1 - y0) * bend),
+    new THREE.Vector2(xb, y1),
+  ];
+});
+const pointOn = (path: THREE.Vector2[], t: number, out: THREE.Vector2) => {
+  const lens = path.slice(1).map((p, i) => p.distanceTo(path[i]));
+  let d = t * lens.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (d <= lens[i]) return out.lerpVectors(path[i], path[i + 1], lens[i] ? d / lens[i] : 0);
+    d -= lens[i];
+  }
+  return out.copy(path[path.length - 1]);
+};
+
+function boardTextures(t: Theme) {
+  const S = 420; // px per unit
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = BW * S;
+    c.height = BH * S;
+    const x = c.getContext('2d')!;
+    x.translate(c.width / 2, c.height / 2);
+    x.scale(S, -S);
+    x.lineCap = x.lineJoin = 'round';
+    return [c, x] as const;
+  };
+  const [cMap, m] = mk();
+  const [cGlow, g] = mk();
+  const base = new THREE.Color(t.accent2).lerp(new THREE.Color(t.accent), 0.35).multiplyScalar(0.24);
+  m.fillStyle = `#${base.getHexString()}`;
+  m.fillRect(-BW, -BH, BW * 2, BH * 2);
+  g.fillStyle = '#000';
+  g.fillRect(-BW, -BH, BW * 2, BH * 2);
+  for (const [i, path] of TRACES.entries()) {
+    const col = i % 5 === 0 ? t.accent2 : t.accent;
+    for (const x of [m, g]) {
+      x.strokeStyle = x.fillStyle = col;
+      x.lineWidth = 0.016;
+      x.beginPath();
+      path.forEach((p, k) => (k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+      x.stroke();
+      const e = path[path.length - 1];
+      x.beginPath();
+      x.arc(e.x, e.y, 0.034, 0, Math.PI * 2);
+      x.fill();
+    }
+    m.fillStyle = '#ffe2a8';
+    m.beginPath();
+    m.arc(path[3].x, path[3].y, 0.016, 0, Math.PI * 2);
+    m.fill();
+  }
+  // a row of gold contacts along the bottom edge
+  m.fillStyle = '#ffd48a';
+  for (let i = 0; i < 22; i++) m.fillRect(-1.05 + i * 0.097, -1.78, 0.055, 0.14);
+  return [cMap, cGlow].map((c) => {
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  });
+}
+
+const MAT = new THREE.Matrix4();
+const P2 = new THREE.Vector2();
 
 type KeyAction = 'buy' | 'sell' | 'next';
 
@@ -126,6 +248,7 @@ interface Satellite {
   base: THREE.Vector3;
   phase: number;
   spin: THREE.Vector3;
+  face: boolean; // carries a label, so it sways instead of tumbling
   depth: number;
 }
 
@@ -147,6 +270,16 @@ export class Terminal {
   private satellites: Satellite[] = [];
   private screen = new Screen();
   private screenTex: THREE.CanvasTexture;
+  /** 0 = assembled, 1 = pulled apart into its layers */
+  explode = 0;
+  intro = 0; // same, for the entrance: kept apart so it can't fight the scroll
+  private burst = 0; // eased explode
+  private layers: { g: THREE.Group; z: number }[] = [];
+  private packets!: THREE.InstancedMesh; // light running along the board's traces
+  private flow = 0;
+  private plain = false; // refraction given up on a slow machine
+  private pulse = 0; // a key press sends a surge through the board
+  private book: { mesh: THREE.InstancedMesh; side: number }[] = [];
   private led!: THREE.Mesh;
   private ledOn = new THREE.Color('#d4ff3a');
   private ledOff = new THREE.Color('#3d4a12');
@@ -154,7 +287,8 @@ export class Terminal {
   private rim!: THREE.PointLight;
   private warm!: THREE.PointLight;
   private frame = 0;
-  private maxPr = 2; // lowered on slow machines
+  private touch = matchMedia('(pointer: coarse)').matches;
+  private maxPr = Math.min(window.devicePixelRatio, 2); // lowered on slow machines
   private dtAvg = 1 / 60;
   private dtCount = 0;
   private meteor = new THREE.PointLight('#ffffff', 0, 16, 1.6); // follows the shooting star
@@ -190,6 +324,7 @@ export class Terminal {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.transmissionResolutionScale = this.touch ? 0.35 : 0.5; // what glass sees is blurred anyway
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environmentIntensity = 1;
@@ -204,9 +339,14 @@ export class Terminal {
     this.screenTex.magFilter = THREE.LinearFilter;
 
     this.buildDevice();
+    this.buildBook();
     this.buildSatellites();
     this.group.add(this.device, this.sats);
-    this.scene.add(this.group);
+    this.scene.add(this.group, skyBehindGlass);
+    skyBehindGlass.onBeforeRender = (r) => {
+      const seen = r.getRenderTarget();
+      skyBehindGlass.material.colorWrite = seen !== this.composer.renderTarget1 && seen !== this.composer.renderTarget2;
+    };
 
     this.rim = new THREE.PointLight('#d4ff3a', 40, 22);
     this.rim.position.set(-4.5, 3, -2.5);
@@ -239,13 +379,12 @@ export class Terminal {
   }
 
   /**
-   * Studio lighting baked into an environment map: dark room, a few bright softboxes,
-   * and two thin strips in the theme accents. Gives the glossy black clean reflections
-   * instead of the grey patches a generic room produces.
+   * Studio lighting baked into an environment map: a room in the sky's colour, a few bright softboxes and
+   * two strips in the theme accents, so glass and chrome reflect the page they float over.
    */
   private buildEnv(t: Theme) {
     const env = new THREE.Scene();
-    env.background = new THREE.Color('#040404');
+    env.background = new THREE.Color(t.mid).multiplyScalar(t.light ? 0.9 : 1.2);
     const add = (w: number, h: number, x: number, y: number, z: number, color: string, k: number) => {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(w, h),
@@ -255,12 +394,14 @@ export class Terminal {
       m.lookAt(0, 0, 0);
       env.add(m);
     };
-    add(7, 4, 0, 7, 2, '#ffffff', 2.2); // top softbox
-    add(1.2, 9, -7, 1, 3, '#ffffff', 3.2); // tall key strip, left
-    add(1, 9, 7, 0, -1, '#ffffff', 1.5); // fill strip, right
-    add(9, 1.4, 0, -3, 8, '#ffffff', 0.8); // low front bounce
-    add(0.8, 9, -5, 0, -7, t.accent, 2.6); // accent kicker
-    add(0.8, 9, 5, 0, -7, t.accent2, 2.2); // second accent kicker
+    add(9, 5, 0, 7, 2, '#ffffff', 2.4); // top softbox
+    add(1.2, 9, -7, 1, 3, '#ffffff', 3.4); // tall key strip, left
+    add(1, 9, 7, 0, -1, '#ffffff', 2); // fill strip, right
+    add(9, 1.2, 0, -3, 8, '#ffffff', 1); // low front bounce
+    add(12, 5, 0, -7, 1, t.accent2, 1.3); // the horizon glow, from below
+    add(5, 7, 7, 3, 5, t.accent, 0.9); // sky glow, front right
+    add(1.2, 9, -5, 0, -7, t.accent, 2.6); // accent kicker
+    add(1.2, 9, 5, 0, -7, t.accent2, 2.2); // second accent kicker
     this.envTex?.dispose();
     this.envTex = this.pmrem.fromScene(env, 0.015).texture;
     this.scene.environment = this.envTex;
@@ -276,13 +417,38 @@ export class Terminal {
     M.lime.color.set(t.accent);
     M.pink.color.set(t.accent2);
     // a faint self-glow keeps accent parts their true colour under the dark studio light
+    M.shell.color.set('#ffffff').lerp(new THREE.Color(t.accent), 0.12);
+    const tint = (m: THREE.MeshPhysicalMaterial, c: string, dist: number) => {
+      m.attenuationColor.set(c);
+      m.attenuationDistance = dist;
+    };
+    tint(M.shell, t.accent, 1.4);
+    tint(M.key, '#ffffff', 1);
+    tint(M.key2, t.accent2, 0.3);
+    M.key.emissive.set('#ffffff').multiplyScalar(0.42);
+    M.key2.emissive.set(t.accent2).multiplyScalar(0.2);
+    M.gem1.emissive.set(t.accent).multiplyScalar(0.2);
+    M.gem2.emissive.set(t.accent2).multiplyScalar(0.08);
+    tint(M.gem1, t.accent, 0.8);
+    tint(M.gem2, t.accent2, 0.8);
+    if (this.plain) this.plainGlass(); // the tint lives in `color` there
+    const sky = skyBehindGlass.material.uniforms;
+    sky.a.value.set(t.bg);
+    sky.b.value.set(t.mid);
+    sky.c1.value.set(t.accent);
+    sky.c2.value.set(t.accent2);
+    M.board.map?.dispose();
+    M.board.emissiveMap?.dispose();
+    [M.board.map, M.board.emissiveMap] = boardTextures(t);
+    M.board.needsUpdate = true;
+    (this.packets.material as THREE.MeshBasicMaterial).color.set(t.accent).lerp(new THREE.Color('#ffffff'), 0.55);
     M.lime.emissive.set(t.accent).multiplyScalar(0.22);
     M.pink.emissive.set(t.accent2).multiplyScalar(0.18);
     this.rim.color.set(t.accent);
     this.warm.color.set(t.accent2);
     this.ledOn.set(t.accent);
     this.ledOff.set(t.accent).multiplyScalar(0.22);
-    setScreenTheme(t.accent, t.accent2);
+    setScreenTheme(t.accent, t.accent2, `#${new THREE.Color(t.light ? '#1c2b86' : t.bg).multiplyScalar(0.2).getHexString()}`);
     this.buildEnv(t);
     this.themed.forEach((f) => f(t));
   }
@@ -299,62 +465,76 @@ export class Terminal {
   }
 
   /* ---------------- model ---------------- */
+  private layer(z: number) {
+    const g = new THREE.Group();
+    this.layers.push({ g, z });
+    this.device.add(g);
+    return g;
+  }
+
   private buildDevice() {
+    const back = this.layer(-1.35);
+    const board = this.layer(-0.55);
+    const front = this.layer(0.3);
+    const display = this.layer(1.05);
+    const pad = this.layer(1.05);
+
+    // shell: two glass halves with a real chamfer, so edges catch highlights
     const bevel = 0.06;
-    const depth = 0.44;
+    const half = extrude(roundedRect(W - bevel * 2, H - bevel * 2, 0.32), 0.16, bevel, 8);
+    half.translate(0, 0, bevel);
+    const tray = new THREE.Mesh(half, M.shell);
+    tray.position.z = -FRONT;
+    back.add(tray);
+    const lid = new THREE.Mesh(half, M.shell);
+    front.add(lid);
+    this.hitTargets.push(tray, lid);
 
-    // body: one extruded rounded slab with a real chamfer, so edges catch highlights
-    const bodyGeo = extrude(roundedRect(W - bevel * 2, H - bevel * 2, 0.32), depth, bevel, 8);
-    bodyGeo.translate(0, 0, -depth / 2);
-    const body = new THREE.Mesh(bodyGeo, M.body);
-    this.device.add(body);
-    this.hitTargets.push(body);
+    // accent gasket between the halves, visible as a glowing stripe around the edge
+    const gasketShape = roundedRect(W + 0.01, H + 0.01, 0.34) as THREE.Shape;
+    gasketShape.holes.push(offsetPath(W - 0.14, H - 0.14, 0.28, 0));
+    const gasket = new THREE.Mesh(extrude(gasketShape, 0.05, 0), M.lime);
+    gasket.position.z = -0.025;
+    front.add(gasket);
 
-    // lime rail sandwiched in the side, visible as a stripe around the edge
-    const railGeo = extrude(roundedRect(W - 0.02, H - 0.02, 0.33), 0.07, 0);
-    railGeo.translate(0, 0, -0.17);
-    this.device.add(new THREE.Mesh(railGeo, M.lime));
+    this.buildBoard(board);
 
-    // front plate with a window for the screen
-    const plateShape = roundedRect(W - 0.2, H - 0.2, 0.26) as THREE.Shape;
-    plateShape.holes.push(offsetPath(2.44, 1.72, 0.1, 0.86));
-    const plate = new THREE.Mesh(extrude(plateShape, 0.012, 0.012, 3), M.plate);
-    plate.position.z = FRONT;
-    this.device.add(plate);
-
-    // recessed screen, glass and a chrome bezel ring
+    // display module: housing, screen, sheen and a chrome bezel ring
+    const housing = new THREE.Mesh(new RoundedBoxGeometry(2.46, 1.75, 0.1, 4, 0.05), M.dark);
+    housing.position.set(0, 0.86, FRONT - 0.045);
+    display.add(housing);
     const screen = new THREE.Mesh(
       new THREE.PlaneGeometry(2.36, 1.652),
       new THREE.MeshBasicMaterial({ map: this.screenTex, toneMapped: false }),
     );
-    screen.position.set(0, 0.86, FRONT + 0.004);
-    this.device.add(screen);
+    screen.position.set(0, 0.86, FRONT + 0.008);
+    display.add(screen);
     this.screenMesh = screen;
     this.hitTargets.push(screen);
 
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.7), M.glass);
-    glass.position.set(0, 0.86, FRONT + 0.02);
-    this.device.add(glass);
+    const film = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.7), M.film);
+    film.position.set(0, 0.86, FRONT + 0.02);
+    display.add(film);
 
     const ringShape = roundedRect(2.5, 1.79, 0.13) as THREE.Shape;
     ringShape.holes.push(offsetPath(2.4, 1.69, 0.07, 0));
     const ring = new THREE.Mesh(extrude(ringShape, 0.016, 0.01, 4), M.chrome);
-    ring.position.set(0, 0.86, FRONT + 0.03);
-    this.device.add(ring);
+    ring.position.set(0, 0.86, FRONT + 0.01);
+    display.add(ring);
 
     // top strip: LED, speaker slots, screws
     this.led = new THREE.Mesh(new THREE.CircleGeometry(0.04, 32), new THREE.MeshBasicMaterial({ color: '#d4ff3a', toneMapped: false }));
-    this.led.position.set(-0.9, 1.84, FRONT + 0.026);
-    this.device.add(this.led);
-    const slot = new RoundedBoxGeometry(0.03, 0.17, 0.02, 2, 0.012);
+    this.led.position.set(-0.9, 1.84, FRONT + 0.004);
+    front.add(this.led);
+    const slot = new RoundedBoxGeometry(0.03, 0.12, 0.02, 2, 0.012);
     for (let i = 0; i < 6; i++) {
       const s = new THREE.Mesh(slot, M.dark);
-      s.position.set(0.38 + i * 0.09, 1.84, FRONT + 0.024);
-      this.device.add(s);
+      s.position.set(0.38 + i * 0.09, 1.84, FRONT);
+      front.add(s);
     }
-    const screwGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.02, 24);
+    const screwGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.02, 24);
     screwGeo.rotateX(Math.PI / 2);
-    const slotGeo = new THREE.BoxGeometry(0.07, 0.012, 0.01);
+    const slotGeo = new THREE.BoxGeometry(0.06, 0.012, 0.01);
     [
       [-1.18, 1.84],
       [1.18, 1.84],
@@ -362,23 +542,24 @@ export class Terminal {
       [1.18, -1.84],
     ].forEach(([x, y]) => {
       const sc = new THREE.Mesh(screwGeo, M.chrome);
-      sc.position.set(x, y, FRONT + 0.03);
+      sc.position.set(x, y, FRONT + 0.005);
       const cut = new THREE.Mesh(slotGeo, M.dark);
       cut.position.z = 0.011;
       cut.rotation.z = Math.random() * Math.PI;
       sc.add(cut);
-      this.device.add(sc);
+      front.add(sc);
     });
 
     // side buttons and a USB-C port
     const sideGeo = new RoundedBoxGeometry(0.08, 0.38, 0.14, 3, 0.035);
     const side1 = new THREE.Mesh(sideGeo, M.chrome);
-    side1.position.set(W / 2 + 0.01, 1.05, 0);
-    const side2 = new THREE.Mesh(sideGeo, M.lime);
-    side2.position.set(W / 2 + 0.01, 0.52, 0);
+    side1.position.set(W / 2 + 0.01, 1.05, 0.12);
+    const side2 = new THREE.Mesh(sideGeo, M.pink);
+    side2.position.set(W / 2 + 0.01, 0.52, 0.12);
     const port = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.08, 0.13, 3, 0.04), M.dark);
-    port.position.set(0, -H / 2 + 0.01, 0);
-    this.device.add(side1, side2, port);
+    port.position.set(0, -H / 2 + 0.01, -0.14);
+    front.add(side1, side2);
+    back.add(port);
 
     // BUY / SELL
     const bigGeo = new RoundedBoxGeometry(1.12, 0.38, 0.13, 6, 0.07);
@@ -391,7 +572,7 @@ export class Terminal {
       l.position.z = 0.067;
       k.add(l);
       k.userData = { action, rest: k.position.z, press: 0 };
-      this.device.add(k);
+      pad.add(k);
       this.keys.push(k);
       this.hitTargets.push(k);
     };
@@ -403,38 +584,102 @@ export class Terminal {
     labels.forEach((lab, i) => {
       const col = i % 4;
       const row = Math.floor(i / 4);
-      mkKey(smallGeo, M.key, -0.93 + col * 0.62, -0.78 - row * 0.37, lab, (t) => (col === 3 ? t.accent : '#9a9a93'), 'next', 0.44, 0.165, 38);
+      mkKey(smallGeo, col === 3 ? M.key2 : M.key, -0.93 + col * 0.62, -0.78 - row * 0.37, lab, () => '#0a1030', 'next', 0.44, 0.165, 38);
     });
 
     // engraved model plate
     const brand = new THREE.Mesh(
       new THREE.PlaneGeometry(1.2, 0.18),
       new THREE.MeshBasicMaterial({
-        map: textTexture([{ text: 'MSR-01  ·  LOW LATENCY', color: '#5d5d57', font: '600 26px "JetBrains Mono", monospace', y: 30 }], 512, 60),
+        map: textTexture([{ text: 'MSR-01  ·  LOW LATENCY', color: '#ffffff', font: '600 26px "JetBrains Mono", monospace', y: 30 }], 512, 60),
         transparent: true,
       }),
     );
-    brand.position.set(0, -1.84, FRONT + 0.026);
-    this.device.add(brand);
+    brand.position.set(0, -1.84, FRONT + 0.006);
+    front.add(brand);
+  }
+
+  /** What you see through the glass: board, processor, memory, battery, coil, and light on the traces. */
+  private buildBoard(g: THREE.Group) {
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      g.add(m);
+      return m;
+    };
+    const face = add(new THREE.PlaneGeometry(BW, BH), M.board, 0, 0, 0.001);
+    const rear = add(new THREE.PlaneGeometry(BW, BH), M.board, 0, 0, -0.041);
+    rear.rotation.y = Math.PI;
+    add(new THREE.BoxGeometry(BW, BH, 0.04), M.gold, 0, 0, -0.02);
+    face.renderOrder = -1;
+
+    add(new RoundedBoxGeometry(0.62, 0.62, 0.07, 3, 0.03), M.chrome, 0, 0, 0.04);
+    add(new RoundedBoxGeometry(0.44, 0.44, 0.05, 3, 0.02), M.dark, 0, 0, 0.07);
+    for (const [x, y] of [[-0.85, 1.2], [0.85, 1.2], [-0.85, 0.8], [0.85, 0.8]]) add(new RoundedBoxGeometry(0.36, 0.26, 0.06, 2, 0.02), M.dark, x, y, 0.035);
+    const can = new THREE.CylinderGeometry(0.07, 0.07, 0.13, 24);
+    can.rotateX(Math.PI / 2);
+    for (let i = 0; i < 5; i++) add(can, i % 2 ? M.pink : M.lime, -0.98, -0.62 - i * 0.24, 0.07);
+    const coil = new THREE.TorusGeometry(0.13, 0.05, 14, 36);
+    add(coil, M.gold, 0.95, -0.72, 0.06);
+    add(coil, M.gold, 0.95, -1.12, 0.06);
+    // battery on the rear, so the back is worth turning round for
+    add(new RoundedBoxGeometry(1.7, 1.5, 0.12, 5, 0.06), M.pink, 0, -0.75, -0.11);
+
+    this.packets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.024, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), TRACES.length);
+    this.packets.frustumCulled = false;
+    g.add(this.packets);
+  }
+
+  /**
+   * An order book as a stage under the device: glass bars, bids on one side and asks on the other, deeper
+   * further from the middle, as market depth is. Illustrative, like the screen; the bars just breathe.
+   */
+  private buildBook() {
+    const geo = new RoundedBoxGeometry(0.24, 1, 0.24, 3, 0.04);
+    geo.translate(0, 0.5, 0); // grow from the floor
+    for (const side of [-1, 1]) {
+      const mesh = new THREE.InstancedMesh(geo, side < 0 ? M.gem1 : M.gem2, 21);
+      mesh.frustumCulled = false;
+      mesh.position.y = -3.15;
+      this.sats.add(mesh);
+      this.book.push({ mesh, side });
+    }
+  }
+
+  /** `rise` 0..1 grows the whole book out of the floor */
+  private drawBook(ts: number, rise: number) {
+    for (const { mesh, side } of this.book) {
+      mesh.visible = rise > 0.01;
+      if (!mesh.visible) continue;
+      for (let i = 0; i < mesh.count; i++) {
+        const col = i % 7;
+        const row = Math.floor(i / 7);
+        const wave = Math.sin(ts * 0.8 + col * 0.9 + row * 1.7 + side) * 0.5 + Math.sin(ts * 0.37 + col * 2.1 - row) * 0.5;
+        const h = 0.1 + (col / 6) ** 1.4 * 0.8 * (1 + wave * 0.28) + row * 0.03;
+        MAT.makeScale(1, h * rise, 1).setPosition(side * (0.16 + col * 0.29), 0, 0.5 - row * 0.32);
+        mesh.setMatrixAt(i, MAT);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /* ---------------- company: chips and keycaps floating around it ---------------- */
   private buildSatellites() {
     const chipGeo = new RoundedBoxGeometry(1.15, 0.42, 0.08, 4, 0.06);
     const chips: [string, string, (t: Theme) => string, number, number, number][] = [
-      ['BTC-PERP', '+0.42%', (t) => t.accent, -2.45, 1.35, 0.5],
-      ['fill prob.', '0.83', () => '#f5f5f0', 1.85, 1.25, -1.3],
-      ['EV', '+1.4 bps', (t) => t.accent, 1.2, -2.55, 0.6],
-      ['latency', '6.4 µs', (t) => t.accent2, -2.2, -1.8, -0.4],
+      ['BTC-PERP', '+0.42%', () => '#ffffff', -2.45, 1.35, 0.5],
+      ['fill prob.', '0.83', () => '#ffffff', 1.5, 1.55, -1.3],
+      ['EV', '+1.4 bps', () => '#ffffff', 1.75, -1.6, 0.8],
+      ['latency', '6.4 µs', () => '#ffffff', -2.3, -1.35, -0.4],
     ];
-    chips.forEach(([k, v, col, x, y, z]) => {
+    chips.forEach(([k, v, col, x, y, z], n) => {
       const g = new THREE.Group();
-      const m = new THREE.Mesh(chipGeo, M.body);
+      const m = new THREE.Mesh(chipGeo, n % 2 ? M.gem2 : M.gem1);
       const fm = new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false });
       this.themedLabel(fm, (t) =>
         textTexture(
           [
-            { text: k, color: '#8a8a84', font: '500 60px "JetBrains Mono", monospace', y: 68 },
+            { text: k, color: 'rgba(255,255,255,0.85)', font: '500 60px "JetBrains Mono", monospace', y: 68 },
             { text: v, color: col(t), font: '700 88px "JetBrains Mono", monospace', y: 164 },
           ],
           640,
@@ -444,21 +689,33 @@ export class Terminal {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.39), fm);
       face.position.z = 0.045;
       g.add(m, face);
-      this.addSat(g, x, y, z);
+      this.addSat(g, x, y, z, true);
     });
 
     const capGeo = new RoundedBoxGeometry(0.42, 0.42, 0.26, 5, 0.09);
     (
       [
-        [M.lime, -2.75, 0.05, -1.0],
-        [M.pink, -1.1, -2.55, 0.3],
-        [M.key, -0.9, 2.5, -1.1],
-        [M.chrome, 1.95, 0.7, -1.5],
+        [M.gem1, -2.75, 0.05, -1.0],
+        [M.gem2, 1.95, -0.5, -0.9],
+        [M.chrome, 1.95, 0.3, -1.5],
       ] as [THREE.Material, number, number, number][]
     ).forEach(([mat, x, y, z]) => this.addSat(new THREE.Mesh(capGeo, mat), x, y, z));
+
+    // candlesticks: one up, one down
+    (
+      [
+        [M.gem1, 0.62, -1.75, 2.05, -0.2],
+        [M.gem2, 0.42, -2.95, -0.75, 0.2],
+      ] as [THREE.Material, number, number, number, number][]
+    ).forEach(([mat, h, x, y, z]) => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new RoundedBoxGeometry(0.24, h, 0.24, 4, 0.05), mat));
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, h * 1.9, 12), M.chrome));
+      this.addSat(g, x, y, z);
+    });
   }
 
-  private addSat(obj: THREE.Object3D, x: number, y: number, z: number) {
+  private addSat(obj: THREE.Object3D, x: number, y: number, z: number, face = false) {
     obj.position.set(x, y, z);
     obj.rotation.set(Math.random() * 0.6 - 0.3, Math.random() * 0.8 - 0.4, Math.random() * 0.4 - 0.2);
     this.sats.add(obj);
@@ -467,6 +724,7 @@ export class Terminal {
       base: new THREE.Vector3(x, y, z),
       phase: Math.random() * Math.PI * 2,
       spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.35),
+      face,
       depth: 0.4 + (z + 1.5) * 0.25,
     });
   }
@@ -522,6 +780,7 @@ export class Terminal {
 
   private pressKey(k: THREE.Mesh) {
     k.userData.press = 1;
+    this.pulse = 1;
     const now = performance.now();
     const a = k.userData.action as KeyAction;
     if (a === 'buy' && this.screen.current === 'hello') {
@@ -581,6 +840,15 @@ export class Terminal {
     root.toggle('over-key', !!this.hoverKey);
   }
 
+  /** Tinted see-through plastic instead of refraction, which costs a second render pass. */
+  private plainGlass() {
+    this.plain = true;
+    for (const m of GLASS) {
+      m.color.copy(m.attenuationColor);
+      Object.assign(m, { transmission: 0, dispersion: 0, transparent: true, opacity: m === M.shell ? 0.3 : 0.62, needsUpdate: true });
+    }
+  }
+
   /* ---------------- frame ---------------- */
   render(time: number, dt: number) {
     if (!this.visible) {
@@ -592,12 +860,18 @@ export class Terminal {
     const k = 1 - Math.exp(-dt * 6);
     const c = this.cur;
     const p = this.pose;
+    if (!this.frame) Object.assign(c, { px: p.px, py: p.py, s: p.s, rx: p.rx, ry: p.ry, rz: p.rz }); // start there, don't slide in from a default
     c.px += (p.px - c.px) * k;
     c.py += (p.py - c.py) * k;
     c.s += (p.s - c.s) * k;
     c.rx += (p.rx - c.rx) * k;
     c.ry += (p.ry - c.ry) * k;
     c.rz += (p.rz - c.rz) * k;
+
+    const open = this.reduced ? 0 : Math.max(this.explode, this.intro);
+    this.burst = this.frame ? this.burst + (open - this.burst) * k : open;
+    const ex = this.burst;
+    for (const l of this.layers) l.g.position.z = l.z * ex;
 
     if (!this.reduced) {
       const kt = 1 - Math.exp(-dt * 4);
@@ -619,28 +893,49 @@ export class Terminal {
     const viewW = viewH * this.camera.aspect;
     const float = this.reduced ? 0 : Math.sin(time * 0.0011) * 0.08;
     this.group.position.set(c.px * viewW, -c.py * viewH + float, 0);
-    this.group.scale.setScalar(c.s);
+    this.group.scale.setScalar(c.s * (1 - ex * 0.14));
     this.group.rotation.set(c.rx, c.ry, c.rz + (this.reduced ? 0 : Math.sin(time * 0.0007) * 0.02));
-    this.device.rotation.set(this.tilt.x + this.drag.x, this.tilt.y + this.drag.y, 0);
+    // pulled apart, it turns side-on so the layers read
+    this.device.rotation.set(this.tilt.x + this.drag.x + ex * 0.12, this.tilt.y + this.drag.y - ex * 0.5, 0);
 
     // satellites bob and tumble, with a little pointer parallax by depth
     const ts = time * 0.001;
-    const spread = this.camera.aspect < 0.8 ? 0.62 : 1; // pull them in on portrait phones
+    const spread = THREE.MathUtils.clamp(this.camera.aspect, 0.62, 1); // pull them in on portrait windows
+    const stacked = window.innerWidth <= 820 || spread < 1; // the device sits above the text, not beside it
     for (const s of this.satellites) {
-      // on portrait phones the lowest pieces would sit on the name, so they sit this one out
-      s.obj.visible = !(spread < 1 && s.base.y < -2.2);
+      // stacked, the lower pieces would sit on the text, so they sit this one out
+      s.obj.visible = !(stacked && s.base.y < -0.6);
       const bob = this.reduced ? 0 : Math.sin(ts * 0.9 + s.phase) * 0.12;
       s.obj.position.set(
         s.base.x * spread + this.tilt.y * s.depth * 1.2,
         s.base.y + bob - this.tilt.x * s.depth,
         s.base.z,
       );
-      if (!this.reduced) {
+      if (s.face) {
+        // turned a little towards the viewer, against the device's own angle
+        const sway = this.reduced ? 0 : Math.sin(ts * 0.6 + s.phase);
+        s.obj.rotation.set(sway * 0.16, 0.3 + sway * 0.28, Math.sin(s.phase) * 0.14);
+      } else if (!this.reduced) {
         s.obj.rotation.x += s.spin.x * dt;
         s.obj.rotation.y += s.spin.y * dt;
         s.obj.rotation.z += s.spin.z * dt * 0.5;
       }
     }
+
+    // in a portrait hero (px 0.03) the floor is where the text is, so the book only rises once the device leaves it
+    // (and it stays down in the small phone sign-off, where it would sit behind the text)
+    const rise = stacked ? THREE.MathUtils.clamp(Math.abs(c.px - 0.03) / 0.028, 0, 1) * THREE.MathUtils.smoothstep(c.s, 0.5, 0.62) : 1;
+    this.drawBook(this.reduced ? 0 : ts, rise);
+
+    // light runs along the traces; a key press sends a surge through
+    this.pulse = Math.max(0, this.pulse - dt * 1.4);
+    if (!this.reduced) this.flow += dt * (0.22 + this.pulse * 1.6);
+    TRACES.forEach((path, i) => {
+      pointOn(path, (this.flow * (0.7 + (i % 4) * 0.2) + i * 0.37) % 1, P2);
+      this.packets.setMatrixAt(i, MAT.makeTranslation(P2.x, P2.y, 0.015));
+    });
+    this.packets.instanceMatrix.needsUpdate = true;
+    M.board.emissiveIntensity = 0.55 + this.pulse * 1.4;
 
     // key press springs
     for (const key of this.keys) {
@@ -689,24 +984,29 @@ export class Terminal {
       const dist = (this.camera.position.z - 2.2) / -this.meteorPos.z; // reach the plane z = 2.2
       this.meteor.position.copy(this.camera.position).addScaledVector(this.meteorPos, dist);
       this.meteor.color.set(skyLight.color).lerp(new THREE.Color('#ffffff'), 0.45);
-      this.meteor.intensity = skyLight.i * 70;
+      this.meteor.intensity = skyLight.i * 40;
     } else this.meteor.intensity = 0;
 
     (this.led.material as THREE.MeshBasicMaterial).color.copy(Math.floor(time / 700) % 2 ? this.ledOn : this.ledOff);
 
     // the screen redraws at 30 fps: half the texture uploads, and nobody reads an order book faster
     this.frame++;
-    if (this.frame % 2 === 0) {
+    if (this.frame % 2 === 1) {
       this.screen.draw(time);
       this.screenTex.needsUpdate = true;
     }
 
-    // if frames keep running slow, render at a lower pixel ratio (2 -> 1.5 -> 1)
+    // if frames keep running slow, give things up one at a time: on touch devices the refraction goes first,
+    // elsewhere the pixel ratio does (2 -> 1.5 -> 1)
     this.dtAvg += (dt - this.dtAvg) * 0.02;
-    if (++this.dtCount > 240 && this.dtAvg > 1 / 42 && this.maxPr > 1) {
-      this.maxPr -= 0.5;
+    if (++this.dtCount > 240 && this.dtAvg > 1 / 28) /* a steady 30 fps can be a battery-saver cap, which giving things up won't fix */ {
+      const refracting = M.shell.transmission > 0;
       this.dtCount = 0;
-      this.resize();
+      if (refracting && (this.touch || this.maxPr <= 1)) this.plainGlass();
+      else if (this.maxPr > 1) {
+        this.maxPr = Math.max(1, this.maxPr - 0.5);
+        this.resize();
+      }
     }
     this.composer.render(dt);
   }

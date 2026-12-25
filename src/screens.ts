@@ -20,11 +20,12 @@ const INK = '#eef1e6';
 const DIM = 'rgba(238,241,230,0.62)';
 const FAINT = 'rgba(238,241,230,0.14)';
 
-export function setScreenTheme(accent: string, accent2: string) {
+export function setScreenTheme(accent: string, accent2: string, bg: string) {
   LIME = accent;
   PINK = accent2;
+  BG = bg;
 }
-const BG = '#040506';
+let BG = '#040506';
 const MONO = '600 27px "JetBrains Mono", ui-monospace, monospace';
 const MONO_SM = '400 21px "JetBrains Mono", ui-monospace, monospace';
 const MONO_LG = '600 66px "JetBrains Mono", ui-monospace, monospace';
