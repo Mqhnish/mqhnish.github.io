@@ -1,4 +1,4 @@
-export type ScreenMode = 'arb' | 'shopilot' | 'marg' | 'notyet' | 'yieldgpt';
+export type ScreenMode = 'arb' | 'kya' | 'shopilot' | 'marg' | 'notyet';
 
 export interface Project {
   id: ScreenMode;
@@ -20,15 +20,33 @@ export const projects: Project[] = [
     body: [
       'It measures how fast crypto price gaps between Bybit, Binance and OKX close and predicts whether a gap will survive a given latency. Then it decides how much thinking it can afford: act on a fast check, wait for a slower model, or skip.',
       'A six-feature logistic model screens each gap in 1.5 µs. Cases it can\'t decide go to a gradient-boosted model on Kalman, OU half-life and order-flow features, calibrated with isotonic regression and compiled to a Numba tree walker.',
-      'The replay engine injects latency and models IOC legs, fees, partial-fill leg risk and an inventory cap. A lookahead test cuts the raw feeds at every decision point and checks that no decision changes, so no future data leaks in.',
+      'The replay engine injects latency and models IOC legs, fees, partial-fill leg risk and an inventory cap. A lookahead test cuts the raw feeds at every decision point and checks that no decision changes, so no future data leaks in. With optimistic fills, seven of nine coins have a P&L interval above zero. With conservative fills, all nine sit at about break-even.',
     ],
     stats: [
       { value: '6.4 µs', label: 'slow-path inference' },
+      { value: '289', label: 'days of market data' },
       { value: '10 ms', label: 'live order-book recorder' },
-      { value: '3', label: 'venues' },
     ],
     stack: ['Python', 'Numba', 'gradient boosting', 'Kalman / OU', 'pytest + CI', 'systemd'],
     links: [{ label: 'Code', href: 'https://github.com/mqhnish/arbpercept' }],
+  },
+  {
+    id: 'kya',
+    name: 'KYA',
+    event: 'Know Your Agent · Perfios at Techfest 2026 · top 20 finalist',
+    pitch: 'Tells a bank whether a person, a script or an AI agent is driving the session.',
+    body: [
+      'It reads one banking session and works out who is in control, then checks any signed payment permission the agent carries. The answer is a trust score and one of four actions: allow, ask for another verification step, hold or block.',
+      'Two LightGBM models do the scoring, the first for who is driving and the second for fraud. The action is the one with the lowest expected cost, and every decision comes with its reasons.',
+      'The scores here come from 2,093 test sessions. We chose the final model after seeing results on that same split, so they still need an independent check. Built with my team, Tokenisers.',
+    ],
+    stats: [
+      { value: '0.902', label: 'macro-F1, against 0.688 for rules' },
+      { value: '1.52 ms', label: 'p95 scoring time' },
+      { value: '100%', label: 'of decisions carry reasons' },
+    ],
+    stack: ['Python', 'LightGBM', 'calibration', 'SHAP', 'FastAPI'],
+    links: [{ label: 'Code', href: 'https://github.com/mqhnish/KYA-Submission' }],
   },
   {
     id: 'shopilot',
@@ -74,12 +92,12 @@ export const projects: Project[] = [
     pitch: 'The laziest schedule that still hits every deadline.',
     body: [
       'Paste in a messy to-do list. Gemma 4 reads it, then Python works out the dates and schedules each task as late as it can safely go, inside the hours you are willing to work.',
-      'Then it tells you how long you can do nothing. Every task has to quote the words it came from, so a task the model made up gets flagged.',
+      'Then it tells you how long you can do nothing. Every task has to quote the words it came from, so a task the model made up gets flagged. The accuracy figures are from the three sample lists I built it against.',
     ],
     stats: [
-      { value: '30 min', label: 'scheduling slots' },
-      { value: '14 days', label: 'on one chart' },
-      { value: '.ics', label: 'calendar export' },
+      { value: '98/98', label: 'deadlines right, 63 with Gemma alone' },
+      { value: '108/110', label: 'tasks found' },
+      { value: '300', label: 'random schedules checked by brute force' },
     ],
     stack: ['Python', 'Gemma 4', 'backward scheduling', 'fact checks'],
     links: [
@@ -87,45 +105,36 @@ export const projects: Project[] = [
       { label: 'Code', href: 'https://github.com/mqhnish/not-yet' },
     ],
   },
-  {
-    id: 'yieldgpt',
-    name: 'YieldGPT',
-    event: 'Tencent Cloud AI Hackathon SG 2026 · FinTech track',
-    pitch: 'Answers across Confluence, Jira, Slack and Drive without leaking what you can’t see.',
-    body: [
-      'A company knowledge assistant, built for a case set by Aspire. At answer time it checks every document against the source platform’s own permissions, and it logs every retrieval to a tamper-evident audit trail.',
-      'In a team of three, I designed the connectors and the permissions layer.',
-    ],
-    stats: [
-      { value: '4', label: 'sources' },
-      { value: 'live', label: 'permission check per document' },
-      { value: '3', label: 'person team' },
-    ],
-    stack: ['Python', 'FastAPI', 'RBAC', 'audit log'],
-    links: [{ label: 'Code', href: 'https://github.com/mqhnish/YieldGPT' }],
-  },
 ];
 
+// order matters: main.ts pairs each item with a drawing by position
 export const more = [
-  { name: 'BiasGuard', meta: 'NYAS Junior Academy · research lead', text: 'Bias detection and mitigation for large AI systems. I led the research direction and presented it internationally.' },
+  { name: 'Anvil', meta: 'TrueFoundry Forge-a-thon, Techfest · team lead', text: 'A coding agent inside VS Code. It finds the files a task needs, shows why it picked each one, and writes nothing until you accept the change hunk by hunk.', href: 'https://github.com/mqhnish/anvil' },
+  { name: 'Shikayat Saathi', meta: 'Campus to Cloud, AWS at Techfest · team lead', text: 'Describe a problem in your own language and get the right authority, a finished complaint letter and where to file it.', href: 'https://github.com/mqhnish/shikayat-saathi' },
+  { name: 'Shopping Sessions', meta: 'Builders Buildathon · Databricks track', text: 'Turns raw shop logs into sessions and credits them to ad clicks. A C extension does the heavy work across threads.', href: 'https://github.com/mqhnish/shopping-sessions' },
+  { name: 'YieldGPT', meta: 'Tencent Cloud AI Hackathon SG · team of 3', text: 'A company assistant over Confluence, Jira, Slack and Drive that only answers from documents you are allowed to open. I designed the connectors and the permissions layer.', href: 'https://github.com/mqhnish/YieldGPT' },
+  { name: 'Dysland', meta: 'Personal · macOS, Swift', text: 'Turns the MacBook notch into a live island for music, lyrics and timers. Modified from the open-source Boring Notch.', href: 'https://github.com/mqhnish/dysland' },
   { name: 'weather-forecast-ml', meta: 'IIT Bombay Techfest · top 20', text: 'A random forest on 116k observations, R² 0.97 for temperature.', href: 'https://github.com/mqhnish/weather-forecast-ml' },
   { name: 'multimodal-toxic-detector', meta: 'Personal', text: 'Separate text, image and audio classifiers whose outputs are combined at the end (late fusion).', href: 'https://github.com/mqhnish/multimodal-toxic-detector' },
+  { name: 'BiasGuard', meta: 'NYAS Junior Academy · research lead', text: 'Bias detection and mitigation for large AI systems. I led the research direction and presented it internationally.' },
   { name: 'orbital-mechanics', meta: 'Personal', text: 'Simulations of delta-v manoeuvres and orbit transfers around the Earth and Moon.', href: 'https://github.com/mqhnish/orbital-mechanics-simulations' },
-  { name: 'Vyoma and SolarGrid', meta: 'NYAS Junior Academy · co-author', text: 'Co-authored a survival guide for a Mars settlement, and a solar-energy optimisation study.' },
   { name: 'Extinction 101', meta: 'Deep Learning Week · workshop', text: 'A workshop that teaches machine learning by predicting whether an asteroid impact would cause a mass extinction.' },
+  { name: 'Vyoma and SolarGrid', meta: 'NYAS Junior Academy · co-author', text: 'Co-authored a survival guide for a Mars settlement, and a solar-energy optimisation study.' },
 ];
 
 export const experience = [
-  { role: 'Business Analyst', org: 'NTU Management Consulting Club', when: '2026 –' },
-  { role: 'Participant, FinTech Catalyst', org: 'NTU Quant Finance Academy', when: '2026 –' },
-  { role: 'Analyst', org: 'Nanyang Student Investment Fund', when: '2026' },
+  { role: 'Analyst, FinTech Catalyst', org: 'NTU Quant Finance Academy', when: '2026 –' },
   { role: 'Academics subcommittee', org: 'Deep Learning Week, MLDA @ NTU', when: '2026 –' },
+  { role: 'Student Researcher', org: 'New York Academy of Sciences', when: '2024 –' },
+  { role: 'Business Analyst', org: 'NTU Management Consulting Club', when: '2026' },
+  { role: 'Analyst', org: 'Nanyang Student Investment Fund', when: '2026' },
   { role: 'Technical Intern', org: 'Babuda Energy', when: '2025' },
   { role: 'Technical Intern', org: 'Karandikar Laboratories', when: '2024' },
 ];
 
 export const awards = [
-  { role: 'Final round, 1 of 40 teams', org: 'IIT Bombay Techfest QCC', when: '' },
+  { role: 'Finalist, top 20 in bracket', org: 'Jane Street × IIT Bombay Quantitative Code Conflux', when: '2026' },
+  { role: 'Top 20 finalist', org: 'Perfios × IIT Bombay Techfest, Agentic AI in BFSI', when: '2026' },
   { role: '3rd place, Mini Case Competition', org: 'NTU MCC', when: '2026' },
   { role: 'Bronze', org: "Queen's Commonwealth Essay Competition", when: '2025' },
   { role: 'SAT 1540 · District #1 in X and XII', org: 'Boards', when: '' },
@@ -134,10 +143,10 @@ export const awards = [
 
 /** The interests in the "who I am" section, each with where it actually shows up. */
 export const watchlist = [
-  { sym: 'QUANT', name: 'Quant trading', where: ['ArbPercept, Optiver Perceptron', 'FinTech Catalyst, NTU QFA', 'Techfest QCC final round'] },
-  { sym: 'FIN', name: 'Finance', where: ['Analyst, Nanyang Student Investment Fund', 'YieldGPT, FinTech track'] },
+  { sym: 'QUANT', name: 'Quant trading', where: ['ArbPercept, Optiver Perceptron', 'FinTech Catalyst, NTU QFA', 'Jane Street QCC finalist, IIT Bombay'] },
+  { sym: 'FIN', name: 'Finance', where: ['Analyst, Nanyang Student Investment Fund', 'KYA, fraud scoring for banks'] },
   { sym: 'CNSLT', name: 'Consulting', where: ['Business Analyst, NTU MCC', '3rd, MCC Mini Case Competition'] },
   { sym: 'STRTP', name: 'Startups', where: ['Not Yet, live side project', 'YieldGPT, built for Aspire’s case'] },
-  { sym: 'ML', name: 'Machine learning', where: ['weather-forecast-ml', 'Deep Learning Week subcommittee', 'BiasGuard research'] },
-  { sym: 'AI', name: 'AI agents', where: ['Marg', 'Shopilot', 'YieldGPT'] },
+  { sym: 'ML', name: 'Machine learning', where: ['KYA, Perfios at Techfest', 'Deep Learning Week subcommittee', 'BiasGuard research'] },
+  { sym: 'AI', name: 'AI agents', where: ['Anvil', 'Marg', 'Shopilot'] },
 ];

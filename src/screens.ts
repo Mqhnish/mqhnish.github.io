@@ -286,44 +286,52 @@ function drawNotYet(c: Ctx, time: number) {
   c.fillText(String(ease > 0.5 ? 4 : 2), 520, 528);
 }
 
-/* ---------------- YieldGPT: permission checks and an audit chain ---------------- */
-const sources = ['confluence/finance-q3', 'jira/RISK-412', 'slack/#treasury', 'drive/board-pack.pdf'];
+/* ---------------- KYA: sessions scored one by one, each with a driver and an action ---------------- */
+const sessions = [
+  { who: 'human', why: 'typing rhythm varies', trust: 94, act: 'ALLOW' },
+  { who: 'llm agent', why: 'signed mandate, in cap', trust: 81, act: 'ALLOW' },
+  { who: 'scripted bot', why: 'identical key timing', trust: 38, act: 'HOLD' },
+  { who: 'llm agent', why: 'new payee, over cap', trust: 52, act: 'STEP-UP' },
+  { who: 'scripted bot', why: 'replayed mandate', trust: 9, act: 'BLOCK' },
+];
 
-function drawYield(c: Ctx, time: number) {
-  header(c, 'yieldgpt  user: analyst', 'audit: on');
-  c.font = MONO;
-  c.fillStyle = INK;
-  c.fillText('> what changed in our FX hedge policy?', 28, 98);
-  const step = Math.floor((time % 6000) / 700);
-  sources.forEach((s, i) => {
-    if (i > step) return;
-    const ok = i !== 3;
-    const y = 160 + i * 52;
+function drawKya(c: Ctx, time: number) {
+  header(c, 'kya  live sessions', 'who is driving?');
+  const step = (time % 8000) / 1100;
+  sessions.forEach((s, i) => {
+    const p = Math.min(1, Math.max(0, step - i));
+    if (!p) return;
+    const y = 96 + i * 64;
+    const good = s.act === 'ALLOW';
+    c.font = MONO;
+    c.fillStyle = INK;
+    c.fillText(s.who, 28, y);
     c.font = MONO_SM;
-    c.fillStyle = ok ? LIME : PINK;
-    c.fillText(ok ? 'ALLOW' : 'DENY ', 28, y);
-    c.fillStyle = ok ? INK : DIM;
-    c.fillText(s, 128, y);
     c.fillStyle = DIM;
-    c.textAlign = 'right';
-    c.fillText(ok ? 'native acl ✓' : 'not shared', SCREEN_W - 28, y);
-    c.textAlign = 'left';
+    c.fillText(s.why, 28, y + 26);
+    // trust bar fills, then the action lands
+    c.fillStyle = FAINT;
+    c.fillRect(390, y - 14, 200, 12);
+    c.fillStyle = good ? LIME : PINK;
+    c.fillRect(390, y - 14, 2 * s.trust * p, 12);
+    if (p === 1) {
+      c.font = MONO;
+      c.textAlign = 'right';
+      c.fillText(s.act, SCREEN_W - 28, y);
+      c.textAlign = 'left';
+    }
   });
   c.fillStyle = FAINT;
   c.fillRect(28, 430, SCREEN_W - 56, 1);
   c.font = MONO_SM;
   c.fillStyle = DIM;
-  c.fillText('audit chain', 28, 468);
-  c.font = MONO;
-  for (let i = 0; i < 4; i++) {
-    const h = ((Math.floor(time / 700) + i) * 2654435761) >>> 0;
-    c.fillStyle = i === 0 ? LIME : DIM;
-    c.fillText(h.toString(16).padStart(8, '0').slice(0, 6), 28 + i * 140, 520);
-    if (i < 3) {
-      c.fillStyle = FAINT;
-      c.fillText('→', 128 + i * 140, 520);
-    }
-  }
+  c.fillText('macro-F1', 28, 468);
+  c.fillText('rules alone', 420, 468);
+  c.font = MONO_LG;
+  c.fillStyle = LIME;
+  c.fillText('0.902', 28, 528);
+  c.fillStyle = INK;
+  c.fillText('0.688', 420, 528);
 }
 
 /* ---------------- sign-off: a shell session that types out how to reach me ---------------- */
@@ -384,19 +392,19 @@ function drawHello(c: Ctx, time: number) {
 
 const programs: Record<Program, (c: Ctx, t: number) => void> = {
   arb: drawArb,
+  kya: drawKya,
   shopilot: drawShop,
   marg: drawMarg,
   notyet: drawNotYet,
-  yieldgpt: drawYield,
   hello: drawHello,
 };
 
 export const screenLabels: Record<Program, string> = {
   arb: 'arbpercept.live',
+  kya: 'kya.score',
   shopilot: 'shopilot.session',
   marg: 'marg.guide',
   notyet: 'notyet.plan',
-  yieldgpt: 'yieldgpt.audit',
   hello: 'hello.sh',
 };
 

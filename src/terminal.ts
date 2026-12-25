@@ -27,7 +27,7 @@ export interface Pose {
 const W = 2.7;
 const H = 3.9;
 const FRONT = 0.28; // z of the body's front face
-const MODES: ScreenMode[] = ['arb', 'shopilot', 'marg', 'notyet', 'yieldgpt'];
+const MODES: ScreenMode[] = ['arb', 'kya', 'shopilot', 'marg', 'notyet'];
 
 /* ---------- geometry helpers ---------- */
 function roundedRect(w: number, h: number, r: number): THREE.Shape;

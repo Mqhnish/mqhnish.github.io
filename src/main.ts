@@ -50,24 +50,34 @@ $('[data-projects]').innerHTML = projects
 
 // a small drawing per card: grey at rest, it lights up in the accent and moves on hover
 const glyphs = [
-  // BiasGuard: two skewed distributions pulled into line
-  `<path d="M4 40 C 24 40 30 8 46 8 S 70 40 92 40" class="g g--a" /><path d="M28 40 C 48 40 54 14 70 14 S 94 40 116 40" class="g g--b" />`,
+  // Anvil: lines of a diff, some accepted
+  `${[[0, 70], [12, 52], [24, 88], [36, 40]].map(([y, w], i) => `<path d="M14 ${y + 6} H${14 + w}" class="g${i === 1 || i === 2 ? ' g--fit' : ''}" pathLength="1" /><circle cx="5" cy="${y + 6}" r="2.2" class="g--dot" style="--i:${i}" />`).join('')}`,
+  // Shikayat Saathi: a voice waveform
+  `${[6, 14, 24, 36, 20, 40, 28, 12, 32, 18, 8].map((h, i) => `<rect x="${8 + i * 10}" y="${24 - h / 2}" width="5" height="${h}" rx="1" class="g--cell" style="--i:${i}" />`).join('')}`,
+  // Shopping Sessions: events on a line, grouped into sessions
+  `<path d="M2 24 H118" class="g" />${[8, 15, 22, 50, 57, 64, 71, 98, 105].map((x, i) => `<circle cx="${x}" cy="24" r="2.6" class="g--dot" style="--i:${i}" />`).join('')}<path d="M3 38 H27 M45 38 H76 M93 38 H110" class="g g--fit" pathLength="1" />`,
+  // YieldGPT: four sources, one stopped at the permission check
+  `<path d="M4 6 H72" class="g" /><path d="M4 18 H72" class="g" /><path d="M4 30 H50" class="g" /><path d="M4 42 H72" class="g" /><path d="M72 2 V46" class="g" /><path d="M72 24 H116" class="g g--fit" pathLength="1" /><circle cx="50" cy="30" r="3.5" class="g--node" />`,
+  // Dysland: the notch, opened out
+  `<path d="M2 6 H26 C 32 6 32 10 32 14 V26 C 32 36 38 40 46 40 H74 C 82 40 88 36 88 26 V14 C 88 10 88 6 94 6 H118" class="g g--fit" pathLength="1" /><circle cx="60" cy="24" r="4" class="g--node" />`,
   // weather-forecast-ml: points around a fitted line
   `${[[10, 34], [22, 30], [30, 32], [44, 24], [52, 27], [66, 20], [76, 18], [88, 14], [100, 12], [110, 8]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.2" class="g--dot" style="--i:${i}" />`).join('')}<path d="M4 37 L 116 7" class="g g--fit" pathLength="1" />`,
   // multimodal: three inputs fused late into one
   `<path d="M4 8 H40 C 60 8 60 24 80 24 H116" class="g" /><path d="M4 24 H116" class="g" /><path d="M4 40 H40 C 60 40 60 24 80 24" class="g" /><circle cx="80" cy="24" r="4" class="g--node" />`,
+  // BiasGuard: two skewed distributions pulled into line
+  `<path d="M4 40 C 24 40 30 8 46 8 S 70 40 92 40" class="g g--a" /><path d="M28 40 C 48 40 54 14 70 14 S 94 40 116 40" class="g g--b" />`,
   // orbital mechanics: a transfer orbit and a craft on it
   `<g class="g--orbit"><ellipse cx="60" cy="24" rx="52" ry="17" class="g" /><circle cx="60" cy="24" r="6" class="g--node" /><circle cx="112" cy="24" r="3" class="g--sat" /></g>`,
-  // Vyoma and SolarGrid: a field of panels
-  `${Array.from({ length: 24 }, (_, i) => `<rect x="${4 + (i % 12) * 9.6}" y="${10 + Math.floor(i / 12) * 15}" width="7" height="11" rx="1" class="g--cell" style="--i:${i}" />`).join('')}`,
   // Extinction 101: an impactor coming in over the horizon
   `<path d="M2 44 Q 60 28 118 44" class="g" /><path d="M104 2 L 66 33" class="g g--fit" pathLength="1" /><circle cx="66" cy="34" r="3.5" class="g--node" />`,
+  // Vyoma and SolarGrid: a field of panels
+  `${Array.from({ length: 24 }, (_, i) => `<rect x="${4 + (i % 12) * 9.6}" y="${10 + Math.floor(i / 12) * 15}" width="7" height="11" rx="1" class="g--cell" style="--i:${i}" />`).join('')}`,
 ];
 $('[data-more]').innerHTML = more
   .map((m, i) => {
     const art = `<svg class="more__art" viewBox="0 0 120 48" aria-hidden="true">${glyphs[i] ?? ''}</svg>`;
     const inner = `${art}<p class="mono">${esc(m.meta)}</p><h3>${esc(m.name)}</h3><p>${esc(m.text)}</p>`;
-    const cls = `more__item${i === 0 || i === 3 || i === 5 ? ' more__item--wide' : ''}`;
+    const cls = `more__item${[0, 3, 7, 9].includes(i) ? ' more__item--wide' : ''}`;
     return m.href
       ? `<li class="${cls}"><a class="more__in" href="${m.href}" target="_blank" rel="noopener">${inner.replace('</h3>', ' <span class="more__arrow" aria-hidden="true">↗</span></h3>')}</a></li>`
       : `<li class="${cls}"><div class="more__in">${inner}</div></li>`;
@@ -307,11 +317,11 @@ const tape = [
   ['ARBPERCEPT', '6.4 µs', 'up', 'slow-path inference'],
   ['MARG', '108/108', 'up', 'citations checked'],
   ['SHOPILOT', '8.9×', 'up', 'the baseline score'],
-  ['SHOPILOT', '2.83', 'up', 'turns to find it'],
+  ['KYA', '0.902', 'up', 'macro-F1, rules get 0.688'],
   ['WEATHER', 'R² 0.97', 'up', '116k observations'],
   ['ARBPERCEPT', '1.5 µs', 'up', 'first-pass screen'],
   ['SHOPILOT', '39 ms', 'up', 'per session'],
-  ['TECHFEST QCC', 'final round', 'up', 'one of 40 teams'],
+  ['JANE STREET QCC', 'finalist', 'up', 'top 20 in bracket'],
   ['SGT', '', 'dn', ''],
 ];
 const tapeHTML = tape
