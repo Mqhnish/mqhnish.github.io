@@ -3,8 +3,8 @@ import { reducedMotion } from './motion';
 
 /**
  * Night sky behind the terminal.
- *  - stars in three depth layers that drift with the cursor; the ones near it brighten
- *  - scrolling fast stretches the stars into short streaks
+ *  - a band of faint stars painted once on its own canvas; it only slides, which costs next to nothing
+ *  - bright stars in front that twinkle, light up near the cursor and stretch into streaks on fast scrolls
  *  - constellations whose lines warm up to the accent near the cursor
  *  - shooting stars: a tapered three-layer tail (white core, accent, accent2 glow) that grows in as it
  *    ignites, a four-point glint at the head and sparks shed behind it; sometimes a small shower
@@ -47,58 +47,64 @@ interface Spark {
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const DEPTH = [6, 14, 26]; // px of drift per layer at full cursor deflection
+const PAD = 40; // spare sky around the far canvas, so it can slide
 
 export function startSky() {
   const reduced = reducedMotion;
   const cv = document.createElement('canvas');
   cv.className = 'sky';
   cv.setAttribute('aria-hidden', 'true');
-  document.body.prepend(cv);
+  document.querySelector('.dusk')!.after(cv); // over the gradient sky, under the device
   const c = cv.getContext('2d')!;
+  const far = cv.cloneNode() as HTMLCanvasElement;
+  far.classList.add('sky--far');
+  cv.before(far);
   let W = 0;
   let H = 0;
   let dpr = 1;
-  let stars: Star[] = [];
-  let live: Star[] = []; // stars drawn every frame: the bright ones, and any near the cursor
-  const layers = [0, 1, 2].map(() => document.createElement('canvas')); // the still stars, baked per depth
+  let live: Star[] = []; // the bright ones, drawn live
   let cons: { pts: [number, number][] }[] = [];
 
   const build = () => {
-    dpr = Math.min(window.devicePixelRatio, 2);
     W = innerWidth;
     H = innerHeight;
+    dpr = Math.min(window.devicePixelRatio, 1.5); // small soft dots: nobody can tell 1.5 from 2
     cv.width = W * dpr;
     cv.height = H * dpr;
-    const n = Math.round((W * H) / (W < 700 ? 9000 : 6500));
-    stars = Array.from({ length: n }, () => {
-      const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
-      return {
-        x: Math.random(),
-        y: Math.random() * 0.95,
-        r: d === 2 ? rnd(0.9, 1.5) : d === 1 ? rnd(0.6, 1) : rnd(0.35, 0.7),
-        a: d === 2 ? rnd(0.4, 0.75) : rnd(0.12, 0.5),
-        tw: Math.random() * Math.PI * 2,
-        d,
-      };
+    live = Array.from({ length: Math.round((W * H) / 15000) }, () => {
+      const d = Math.random() < 0.6 ? 1 : 2;
+      return { x: Math.random(), y: Math.random() * 0.95, r: d === 2 ? rnd(1.2, 2) : rnd(0.8, 1.3), a: rnd(0.55, 0.95), tw: Math.random() * Math.PI * 2, d };
     });
-    // the dim, distant stars are baked into one bitmap per depth; the bright ones twinkle live
-    live = [];
-    layers.forEach((l) => {
-      l.width = cv.width + 64 * dpr;
-      l.height = cv.height + 64 * dpr;
-      const lc = l.getContext('2d')!;
-      lc.setTransform(dpr, 0, 0, dpr, 32 * dpr, 32 * dpr);
-    });
-    for (const st of stars) {
-      if (st.d === 2 || st.r > 0.85) {
-        live.push(st);
-        continue;
-      }
-      const lc = layers[st.d].getContext('2d')!;
-      lc.fillStyle = `rgba(238,242,236,${st.a.toFixed(3)})`;
-      lc.beginPath();
-      lc.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
-      lc.fill();
+
+    // the far sky, once: scattered dust, and a milky band rising to the right behind the device
+    const fd = Math.min(window.devicePixelRatio, 2);
+    far.width = (W + 2 * PAD) * fd;
+    far.height = (H + 2 * PAD) * fd;
+    const f = far.getContext('2d')!;
+    f.setTransform(fd, 0, 0, fd, PAD * fd, PAD * fd);
+    const dot = (x: number, y: number, r: number, a: number) => {
+      f.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+      f.beginPath();
+      f.arc(x, y, r, 0, Math.PI * 2);
+      f.fill();
+    };
+    const spread = Math.min(W, H) * 0.13;
+    const onBand = (k: number) => [W * (0.3 + 0.75 * k), H * (1.05 - 1.1 * k)];
+    for (let i = 0; i < 14; i++) {
+      const [x, y] = onBand(i / 13);
+      const r = spread * rnd(1.3, 2);
+      const g = f.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.05)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      f.fillStyle = g;
+      f.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    const n = Math.round((W * H) / 3200);
+    for (let i = 0; i < n; i++) dot(rnd(-PAD, W + PAD), rnd(-PAD, H + PAD), rnd(0.4, 0.95), rnd(0.2, 0.65));
+    for (let i = 0; i < n * 1.6; i++) {
+      const [x, y] = onBand(Math.random());
+      const off = (Math.random() + Math.random() + Math.random() - 1.5) * spread * 1.5; // roughly a bell curve
+      dot(x + off * 0.8, y + off, rnd(0.3, 0.8), rnd(0.2, 0.7));
     }
     const shapes: [number, number][][] = [
       [[0, 0], [0.05, 0.04], [0.11, 0.03], [0.16, 0.08], [0.13, 0.15], [0.19, 0.17]],
@@ -117,17 +123,25 @@ export function startSky() {
     });
   };
   build();
-  window.addEventListener('resize', build);
+  let wait = 0;
+  window.addEventListener('resize', () => {
+    // a phone's address bar sliding away only changes the height a little: not worth new stars
+    if (innerWidth === W && Math.abs(innerHeight - H) < 160) return;
+    clearTimeout(wait);
+    wait = window.setTimeout(build, 150);
+  });
 
   let A1 = current.accent;
   let A2 = current.accent2;
   let dark = !current.light;
-  const show = () => (cv.style.display = dark ? '' : 'none');
+  const show = () => (cv.style.display = far.style.display = dark ? '' : 'none');
   window.addEventListener('themechange', (e) => {
     const t = (e as CustomEvent<Theme>).detail;
     A1 = t.accent;
     A2 = t.accent2;
     dark = !t.light;
+    skyLight.i = 0;
+    meteors.length = sparks.length = 0;
     show();
   });
   show();
@@ -154,7 +168,7 @@ export function startSky() {
     () => {
       const now = performance.now();
       const v = (window.scrollY - lastY) / Math.max(now - lastT, 8);
-      vel += (v - vel) * 0.5;
+      vel += (Math.max(-4, Math.min(4, v)) - vel) * 0.5; // a jump counts as a fast scroll, no more
       lastY = window.scrollY;
       lastT = now;
     },
@@ -163,7 +177,7 @@ export function startSky() {
 
   const meteors: Meteor[] = [];
   const sparks: Spark[] = [];
-  let next = performance.now() + rnd(2500, 5000);
+  let next = performance.now() + rnd(1800, 3200);
   const launch = (now: number, x?: number, y?: number, delay = 0) => {
     const fromRight = x === undefined ? Math.random() < 0.6 : x > W * 0.5;
     const speed = (rnd(0.8, 1.25) * Math.max(W, 900)) / 1000; // px per ms
@@ -188,7 +202,7 @@ export function startSky() {
         meteors.push({ ...m, x: m.x + rnd(-140, 140), y: m.y + rnd(-60, 60), t0: now + i * rnd(140, 320), len: m.len * rnd(0.55, 0.8), w: m.w * 0.7 });
       }
     }
-    next = now + rnd(6000, 12000);
+    next = now + rnd(4000, 8000);
   };
 
   // click empty sky to launch one from there
@@ -304,6 +318,7 @@ export function startSky() {
     return fade;
   };
 
+  let drawn = 0; // when the live sky was last painted
   const draw = (now: number) => {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, H);
@@ -311,26 +326,11 @@ export function startSky() {
 
     ptr.px += (ptr.tx - ptr.px) * 0.05;
     ptr.py += (ptr.ty - ptr.py) * 0.05;
-    vel *= 0.9;
+    vel *= Math.exp(-Math.min(now - drawn, 100) / 150);
     const streak = reduced ? 0 : Math.max(-60, Math.min(60, vel * 22)); // px of stretch
 
-    // baked layers, each shifted by its depth; when scrolling fast, smeared along the scroll
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    layers.forEach((l, d) => {
-      const ox = (-ptr.px * DEPTH[d] - 32) * dpr;
-      const oy = (-ptr.py * DEPTH[d] - 32) * dpr;
-      c.globalAlpha = 1;
-      c.drawImage(l, ox, oy);
-      if (Math.abs(streak) > 2) {
-        const steps = 4;
-        for (let i = 1; i <= steps; i++) {
-          c.globalAlpha = 0.35 * (1 - i / (steps + 1));
-          c.drawImage(l, ox, oy - (streak * (d + 1) * 0.5 * i * dpr) / steps);
-        }
-      }
-    });
-    c.globalAlpha = 1;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // the far sky trails the cursor and lags a little behind the scroll
+    far.style.transform = `translate3d(${(-ptr.px * DEPTH[0]).toFixed(1)}px,${(-ptr.py * DEPTH[0] - streak * 0.4).toFixed(1)}px,0)`;
 
     // live stars: twinkle, react to the cursor, stretch with scroll
     for (const s of live) {
@@ -373,12 +373,12 @@ export function startSky() {
       const cy = px.reduce((a, p) => a + p[1], 0) / px.length;
       const near = Math.max(0, 1 - Math.hypot(ptr.x - cx, ptr.y - cy) / 280);
       c.lineWidth = 1;
-      c.strokeStyle = near > 0.02 ? hexA(A1, 0.12 + near * 0.55) : 'rgba(238,242,236,0.1)';
+      c.strokeStyle = near > 0.02 ? hexA(A1, 0.3 + near * 0.5) : 'rgba(255,255,255,0.26)';
       c.beginPath();
       px.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
       c.stroke();
       for (const [x, y] of px) {
-        c.fillStyle = near > 0.02 ? hexA(A1, 0.5 + near * 0.5) : 'rgba(238,242,236,0.5)';
+        c.fillStyle = near > 0.02 ? hexA(A1, 0.8 + near * 0.2) : 'rgba(255,255,255,0.85)';
         c.beginPath();
         c.arc(x, y, 1.6 + near * 1.3, 0, Math.PI * 2);
         c.fill();
@@ -421,8 +421,13 @@ export function startSky() {
   };
 
   const loop = (now: number) => {
-    if (active) draw(now);
-    else skyLight.i = 0;
+    // twinkling is fine at 30 fps; meteors and streaks get 60
+    const busy = meteors.length || sparks.length || Math.abs(vel) > 0.1;
+    if (!active || !dark) skyLight.i = 0;
+    else if (now - drawn > (busy ? 13 : 30)) {
+      draw(now);
+      drawn = now;
+    }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

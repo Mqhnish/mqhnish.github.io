@@ -183,6 +183,7 @@ main > section {
 .dusk i {
   position: absolute;
   border-radius: 50%;
+  will-change: transform; /* painted once, then only moved */
 }
 .dusk i:nth-child(1) {
   width: 95vmax;
@@ -222,6 +223,12 @@ html.is-light .dusk i {
   z-index: 0;
   pointer-events: none;
 }
+.sky--far {
+  inset: -40px;
+  width: calc(100vw + 80px);
+  height: calc(100vh + 80px);
+  will-change: transform;
+}
 .field {
   position: fixed;
   inset: 0;
@@ -240,25 +247,20 @@ html:not(.is-light) .field {
 }
 .field__l {
   background-image: radial-gradient(circle, color-mix(in srgb, var(--lime) 50%, transparent) 1.1px, transparent 1.7px);
-  -webkit-mask-image:
-    radial-gradient(30vw 24vw at var(--x1, 70%) var(--y1, 40%), #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%),
-    radial-gradient(16vw 16vw at var(--x3, 50%) var(--y3, 50%), rgba(0, 0, 0, 0.55), transparent 70%);
-  mask-image:
-    radial-gradient(30vw 24vw at var(--x1, 70%) var(--y1, 40%), #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%),
-    radial-gradient(16vw 16vw at var(--x3, 50%) var(--y3, 50%), rgba(0, 0, 0, 0.55), transparent 70%);
+  -webkit-mask-image: radial-gradient(30vw 24vw at 70% 40%, #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%);
+  mask-image: radial-gradient(30vw 24vw at 70% 40%, #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%);
 }
 .field__p {
   background-image: radial-gradient(circle, color-mix(in srgb, var(--pink) 45%, transparent) 1.1px, transparent 1.7px);
   background-position: 7px 7px;
-  -webkit-mask-image: radial-gradient(22vw 18vw at var(--x2, 80%) var(--y2, 70%), #000 0%, transparent 70%);
-  mask-image: radial-gradient(22vw 18vw at var(--x2, 80%) var(--y2, 70%), #000 0%, transparent 70%);
+  -webkit-mask-image: radial-gradient(22vw 18vw at 80% 70%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(22vw 18vw at 80% 70%, #000 0%, transparent 70%);
 }
 
 .trail {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  top: 0;
+  left: 0;
   z-index: 60;
   pointer-events: none;
 }
@@ -300,9 +302,7 @@ html.is-grabbing * {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
+  background: color-mix(in srgb, var(--bg) 93%, transparent);
   border-bottom: 1px solid var(--line);
   opacity: 0;
   transition: opacity 200ms ease;
@@ -311,7 +311,7 @@ html.is-grabbing * {
   opacity: 1;
 }
 .nav.is-on-lime::before {
-  background: color-mix(in srgb, var(--lime) 70%, transparent);
+  background: color-mix(in srgb, var(--lime) 93%, transparent);
   border-color: color-mix(in srgb, var(--lime-ink) 20%, transparent);
 }
 .nav.is-hidden {
@@ -320,7 +320,6 @@ html.is-grabbing * {
 @media (prefers-reduced-transparency: reduce) {
   .nav::before {
     background: var(--bg);
-    backdrop-filter: none;
   }
 }
 /* over the lime band the nav flips to black, set from main.ts */
@@ -617,10 +616,8 @@ html.is-grabbing * {
 .watch {
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  background: color-mix(in srgb, var(--bg-raise) 88%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
   padding: var(--s5);
 }
 .offers__head,
@@ -1499,9 +1496,7 @@ number-flow {
     margin-top: var(--s5);
   }
   .project__card {
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
     border: 1px solid var(--line);
     border-radius: 20px;
     padding: var(--s5) var(--s4);

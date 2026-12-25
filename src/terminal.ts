@@ -141,8 +141,8 @@ const GLASS = [M.shell, M.key, M.key2, M.gem1, M.gem2];
 const skyBehindGlass = new THREE.Mesh(
   new THREE.PlaneGeometry(2, 2),
   new THREE.ShaderMaterial({
-    uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } },
-    vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+    uniforms: { left: { value: 0 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } },
+    vertexShader: 'varying vec2 v; uniform float left; void main() { v = vec2(mix(left, 1.0, uv.x), uv.y); gl_Position = vec4(position.xy, 1.0, 1.0); }',
     fragmentShader: `
       varying vec2 v; uniform vec3 a, b, c1, c2;
       void main() {
@@ -180,9 +180,15 @@ const TRACES: THREE.Vector2[][] = Array.from({ length: 34 }, (_, i) => {
     new THREE.Vector2(xb, y1),
   ];
 });
+const LENGTHS = new Map(
+  TRACES.map((path) => {
+    const lens = path.slice(1).map((p, i) => p.distanceTo(path[i]));
+    return [path, { lens, total: lens.reduce((a, b) => a + b, 0) }];
+  }),
+);
 const pointOn = (path: THREE.Vector2[], t: number, out: THREE.Vector2) => {
-  const lens = path.slice(1).map((p, i) => p.distanceTo(path[i]));
-  let d = t * lens.reduce((a, b) => a + b, 0);
+  const { lens, total } = LENGTHS.get(path)!;
+  let d = t * total;
   for (let i = 0; i < lens.length; i++) {
     if (d <= lens[i]) return out.lerpVectors(path[i], path[i + 1], lens[i] ? d / lens[i] : 0);
     d -= lens[i];
@@ -252,6 +258,8 @@ interface Satellite {
   depth: number;
 }
 
+const BUDGET = 3e6; // most pixels to draw per frame; lowered on slow machines
+
 export class Terminal {
   readonly pose: Pose = { px: 0.27, py: 0, s: 1, rx: 0.12, ry: -0.5, rz: 0.06 };
   visible = true;
@@ -287,8 +295,13 @@ export class Terminal {
   private rim!: THREE.PointLight;
   private warm!: THREE.PointLight;
   private frame = 0;
+  private lastY = 0;
+  private sway = 0; // lean from scrolling
   private touch = matchMedia('(pointer: coarse)').matches;
-  private maxPr = Math.min(window.devicePixelRatio, 2); // lowered on slow machines
+  private budget = BUDGET;
+  private steps = 0; // quality steps given up so far
+  private settled = false;
+  private box = { x: 0, w: 1 }; // the vertical slice of the window the canvas covers
   private dtAvg = 1 / 60;
   private dtCount = 0;
   private meteor = new THREE.PointLight('#ffffff', 0, 16, 1.6); // follows the shooting star
@@ -309,6 +322,7 @@ export class Terminal {
   private reduced: boolean;
 
   private hover = false;
+  private moved = false; // pointer moved since the last frame
   private hoverKey: THREE.Mesh | null = null;
   private thermal = 0;
   private glitch = 0;
@@ -736,7 +750,8 @@ export class Terminal {
     this.pointer.cx = e.clientX;
     this.pointer.cy = e.clientY;
     this.pointer.has = true;
-    this.ndc.set(this.pointer.x, -this.pointer.y);
+    this.ndc.set(this.slice(e.clientX) * 2 - 1, -this.pointer.y);
+    this.moved = true;
     const now = performance.now();
     const dtm = Math.max(now - this.lastMove.t, 1);
     const v = Math.hypot(e.clientX - this.lastMove.x, e.clientY - this.lastMove.y) / dtm; // px per ms
@@ -762,7 +777,7 @@ export class Terminal {
 
   private onDown = (e: PointerEvent) => {
     if (!this.visible || !this.hover) return;
-    this.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
+    this.ndc.set(this.slice(e.clientX) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
     if (this.hoverKey) this.pressKey(this.hoverKey);
     if (e.pointerType === 'touch') return; // let touch keep scrolling the page
     e.preventDefault();
@@ -810,17 +825,28 @@ export class Terminal {
     if (pressKey) this.keys[2 + Math.floor(Math.random() * 12)].userData.press = 1;
   }
 
+  /** window x in px -> 0..1 across the canvas */
+  private slice = (x: number) => (x - this.box.x) / this.box.w;
+
   private resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio, this.maxPr);
+    // beside the text the device never leaves the right of the window, so only that slice is drawn:
+    // every full-screen pass gets cheaper by the same share. Stacked above the text, it needs the width.
+    const x = w <= 820 || w <= h ? 0 : Math.round(Math.max(0, w * 0.75 - h * 0.58));
+    this.box = { x, w: w - x };
+    const pr = Math.max(0.75, Math.min(window.devicePixelRatio, 2, Math.sqrt(this.budget / (this.box.w * h))));
+    const canvas = this.renderer.domElement;
+    canvas.style.left = `${x}px`;
+    canvas.style.width = `${this.box.w}px`;
     this.renderer.setPixelRatio(pr);
-    this.renderer.setSize(w, h, false);
+    this.renderer.setSize(this.box.w, h, false);
     this.composer.setPixelRatio(pr);
-    this.composer.setSize(w, h);
-    this.fx.uniforms.uRes.value.set(w, h);
+    this.composer.setSize(this.box.w, h);
+    this.fx.uniforms.uRes.value.set(this.box.w, h);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.camera.setViewOffset(w, h, x, 0, this.box.w, h);
+    skyBehindGlass.material.uniforms.left.value = x / w;
   }
 
   private updateHover() {
@@ -857,7 +883,7 @@ export class Terminal {
     }
 
     // ease towards the scroll pose (frame-rate independent)
-    const k = 1 - Math.exp(-dt * 6);
+    const k = 1 - Math.exp(-dt * 11);
     const c = this.cur;
     const p = this.pose;
     if (!this.frame) Object.assign(c, { px: p.px, py: p.py, s: p.s, rx: p.rx, ry: p.ry, rz: p.rz }); // start there, don't slide in from a default
@@ -895,8 +921,13 @@ export class Terminal {
     this.group.position.set(c.px * viewW, -c.py * viewH + float, 0);
     this.group.scale.setScalar(c.s * (1 - ex * 0.14));
     this.group.rotation.set(c.rx, c.ry, c.rz + (this.reduced ? 0 : Math.sin(time * 0.0007) * 0.02));
+    // it leans into the scroll and swings back, so it answers the wheel at once and feels like it has mass
+    const y = window.scrollY;
+    const lean = this.reduced || !this.frame ? 0 : THREE.MathUtils.clamp((y - this.lastY) / Math.max(dt, 0.001) / 14000, -0.2, 0.2);
+    this.sway += (lean - this.sway) * (1 - Math.exp(-dt * 9));
+    this.lastY = y;
     // pulled apart, it turns side-on so the layers read
-    this.device.rotation.set(this.tilt.x + this.drag.x + ex * 0.12, this.tilt.y + this.drag.y - ex * 0.5, 0);
+    this.device.rotation.set(this.tilt.x + this.drag.x + ex * 0.12 + this.sway, this.tilt.y + this.drag.y - ex * 0.5, 0);
 
     // satellites bob and tumble, with a little pointer parallax by depth
     const ts = time * 0.001;
@@ -945,7 +976,8 @@ export class Terminal {
       key.position.z = u.rest - u.press * 0.05 - target;
     }
 
-    this.updateHover();
+    if (this.moved || this.frame % 6 === 0) this.updateHover();
+    this.moved = false;
 
     // thermal lens fades in while hovering; glitch decays; rare idle glitch
     this.thermal += ((this.hover ? 1 : 0) - this.thermal) * (1 - Math.exp(-dt * 8));
@@ -973,12 +1005,12 @@ export class Terminal {
     u.uGlitch.value = this.glitch;
     u.uTilt.value.set(this.tilt.y + this.drag.y, this.tilt.x + this.drag.x);
     u.uTime.value = ts;
-    if (this.pointer.has) u.uMouse.value.set(this.pointer.cx / window.innerWidth, 1 - this.pointer.cy / window.innerHeight);
+    if (this.pointer.has) u.uMouse.value.set(this.slice(this.pointer.cx), 1 - this.pointer.cy / window.innerHeight);
 
     // a passing shooting star: put a light where its head is, a little in front of the device,
     // so its glow slides across the glossy body and the glass
     if (skyLight.i > 0.01) {
-      const nx = (skyLight.x / window.innerWidth) * 2 - 1;
+      const nx = this.slice(skyLight.x) * 2 - 1;
       const ny = -((skyLight.y / window.innerHeight) * 2 - 1);
       this.meteorPos.set(nx, ny, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
       const dist = (this.camera.position.z - 2.2) / -this.meteorPos.z; // reach the plane z = 2.2
@@ -996,17 +1028,19 @@ export class Terminal {
       this.screenTex.needsUpdate = true;
     }
 
-    // if frames keep running slow, give things up one at a time: on touch devices the refraction goes first,
-    // elsewhere the pixel ratio does (2 -> 1.5 -> 1)
-    this.dtAvg += (dt - this.dtAvg) * 0.02;
-    if (++this.dtCount > 240 && this.dtAvg > 1 / 28) /* a steady 30 fps can be a battery-saver cap, which giving things up won't fix */ {
-      const refracting = M.shell.transmission > 0;
+    // if frames keep running slow, give things up one at a time: pixels twice, then refraction, then pixels again.
+    // If a steady 30 fps doesn't budge after the first two, it's a battery saver's cap: take the pixels back.
+    this.dtAvg += (dt - this.dtAvg) * 0.04;
+    if (!this.settled && ++this.dtCount > 100 && this.dtAvg > 1 / 48) {
       this.dtCount = 0;
-      if (refracting && (this.touch || this.maxPr <= 1)) this.plainGlass();
-      else if (this.maxPr > 1) {
-        this.maxPr = Math.max(1, this.maxPr - 0.5);
-        this.resize();
-      }
+      const step = this.steps++;
+      if (step === 2 && Math.abs(this.dtAvg - 1 / 30) < 0.001) {
+        this.budget = BUDGET;
+        this.settled = true;
+      } else if (step === 2) this.plainGlass();
+      else this.budget *= 0.6;
+      if (step > 3) this.settled = true;
+      this.resize();
     }
     this.composer.render(dt);
   }

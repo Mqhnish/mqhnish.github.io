@@ -25,14 +25,38 @@ export function startTrail() {
   cv.setAttribute('aria-hidden', 'true');
   document.body.appendChild(cv);
   const c = cv.getContext('2d')!;
-  let dpr = 1;
-  const resize = () => {
-    dpr = Math.min(window.devicePixelRatio, 2);
-    cv.width = innerWidth * dpr;
-    cv.height = innerHeight * dpr;
+  // The canvas is only as big as the ink, in 256px steps, and rides along with it: a full-window canvas
+  // blended over the page would make the browser recomposite everything on every frame.
+  const STEP = 256;
+  let ox = 0;
+  let oy = 0;
+  let w = 0;
+  let h = 0;
+  const fit = (dpr: number) => {
+    let [x0, y0, x1, y1] = [head.x, head.y, head.x, head.y];
+    for (const p of [...pts, ...rings]) {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+    const pad = 128; // the widest blob or ring, plus the fringe
+    ox = Math.floor(x0 - pad);
+    oy = Math.floor(y0 - pad);
+    const nw = Math.ceil((x1 + pad - ox) / STEP) * STEP;
+    const nh = Math.ceil((y1 + pad - oy) / STEP) * STEP;
+    const pw = Math.round(nw * dpr);
+    const ph = Math.round(nh * dpr);
+    if (cv.width !== pw || cv.height !== ph) {
+      w = nw;
+      h = nh;
+      cv.width = pw;
+      cv.height = ph;
+      cv.style.width = `${w}px`;
+      cv.style.height = `${h}px`;
+    }
+    cv.style.transform = `translate3d(${ox}px,${oy}px,0)`;
   };
-  resize();
-  window.addEventListener('resize', resize);
 
   const pts: P[] = [];
   const rings: { x: number; y: number; t: number }[] = [];
@@ -130,8 +154,17 @@ export function startTrail() {
     if (radius > 1 && (!last || Math.hypot(last.x - head.x, last.y - head.y) > 2)) pts.push({ x: head.x, y: head.y, t: now, r: radius * 0.92 });
     while (pts.length && now - pts[0].t > LIFE) pts.shift();
 
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, innerWidth, innerHeight);
+    // no ink on the page: nothing to draw or blend
+    const idle = radius < 0.5 && !pts.length && !rings.length;
+    if (idle !== cv.hidden) cv.hidden = idle;
+    if (idle) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    fit(dpr);
+    c.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr);
+    c.clearRect(ox, oy, w, h);
     c.lineCap = 'round';
     c.lineJoin = 'round';
 
@@ -154,9 +187,9 @@ export function startTrail() {
       const n = 2 + Math.floor(Math.random() * 3);
       for (let i = 0; i < n; i++) {
         const y = head.y + (Math.random() - 0.5) * radius * 3;
-        const h = 3 + Math.random() * 9;
+        const sh = 3 + Math.random() * 9;
         const dx = (Math.random() - 0.5) * Math.min(speed * 30, 40);
-        c.drawImage(cv, 0, y * dpr, cv.width, h * dpr, dx, y, innerWidth, h);
+        c.drawImage(cv, 0, (y - oy) * dpr, cv.width, sh * dpr, ox + dx, y, w, sh);
       }
     }
 
@@ -199,39 +232,11 @@ export function startTrail() {
   requestAnimationFrame(frame);
 }
 
-/**
- * Dot-matrix ambience behind the device: two dot layers (lime and pink) revealed
- * through soft drifting blobs, a little like a heat map. Pure CSS masks, JS only moves them.
- */
+/** Dot-matrix ambience for light mode: two dot layers seen through soft blobs. Still, since moving a mask repaints the window. */
 export function startField() {
   const field = document.createElement('div');
   field.className = 'field';
   field.setAttribute('aria-hidden', 'true');
   field.innerHTML = '<div class="field__l"></div><div class="field__p"></div>';
-  document.body.prepend(field);
-  const reduced = reducedMotion;
-  let mx = 0.7;
-  let my = 0.4;
-  window.addEventListener('pointermove', (e) => {
-    mx = e.clientX / innerWidth;
-    my = e.clientY / innerHeight;
-  });
-  const set = (t: number) => {
-    const s = field.style;
-    s.setProperty('--x1', `${(68 + Math.sin(t * 0.00023) * 10 + (mx - 0.5) * 8).toFixed(2)}%`);
-    s.setProperty('--y1', `${(42 + Math.cos(t * 0.00031) * 12 + (my - 0.5) * 8).toFixed(2)}%`);
-    s.setProperty('--x2', `${(82 + Math.cos(t * 0.00019) * 9).toFixed(2)}%`);
-    s.setProperty('--y2', `${(70 + Math.sin(t * 0.00027) * 10).toFixed(2)}%`);
-    s.setProperty('--x3', `${(mx * 100).toFixed(2)}%`);
-    s.setProperty('--y3', `${(my * 100).toFixed(2)}%`);
-  };
-  if (reduced) {
-    set(0);
-    return;
-  }
-  const loop = (t: number) => {
-    set(t);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  document.querySelector('.dusk')!.after(field);
 }

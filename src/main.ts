@@ -110,7 +110,20 @@ $('[data-awards]').innerHTML = rows(awards);
 /* ---------------- smooth scroll ---------------- */
 let lenis: Lenis | null = null;
 if (!reduced) {
-  lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1 });
+  let lastWheel = -1e9;
+  lenis = new Lenis({
+    wheelMultiplier: 1.1,
+    // Weight by device: a trackpad already sends its own glide, so follow it closely; a notched wheel jumps
+    // about 100px at a time, so give that some weight. The first event of a gesture decides for all of it.
+    virtualScroll: ({ event }) => {
+      if (event.type !== 'wheel') return true;
+      const { deltaY, deltaMode } = event as WheelEvent;
+      const fresh = event.timeStamp - lastWheel > 80;
+      lastWheel = event.timeStamp;
+      if (fresh) lenis!.options.lerp = deltaMode !== 0 || (Math.abs(deltaY) >= 90 && Number.isInteger(deltaY)) ? 0.13 : 0.24;
+      return true;
+    },
+  });
   lenis.on('scroll', ScrollTrigger.update);
   if (import.meta.env.DEV) (window as unknown as { __lenis: Lenis }).__lenis = lenis;
   gsap.ticker.add((t) => lenis!.raf(t * 1000));
@@ -148,23 +161,25 @@ function setupTerminal(t: Terminal) {
   const canvas = $<HTMLCanvasElement>('#terminal');
   t.onModeChange = (m) => (label.textContent = screenLabels[m]);
   if (import.meta.env.DEV) (window as unknown as { __term: Terminal }).__term = t;
-  let last = performance.now();
-  gsap.ticker.add(() => {
-    const now = performance.now();
-    t.render(now, Math.min((now - last) / 1000, 0.05));
-    last = now;
+  let last = 0;
+  gsap.ticker.add((s) => {
+    const at = s * 1000;
+    // the device stays put while the page scrolls past it, so on 120 Hz screens and up it can draw every other
+    // frame and leave the rest of the budget to the scroll. 10ms sits clear of every common refresh interval.
+    if (at - last < 10) return;
+    t.render(performance.now(), Math.min((at - last) / 1000, 0.05));
+    last = at;
   });
 
   let entered = false; // crossing the breakpoint rebuilds everything below, but the entrance plays once
   const mm = gsap.matchMedia();
   mm.add(
-    { desktop: '(min-width: 821px)', mobile: '(max-width: 820px)' },
+    { desktop: '(min-width: 821px)', mobile: '(max-width: 820px)', tall: '(max-aspect-ratio: 1/1)' },
     (ctx) => {
-      const { desktop } = ctx.conditions as { desktop: boolean };
+      const { desktop, tall } = ctx.conditions as { desktop: boolean; tall: boolean }; // tall: the device goes above the name, not beside it
       canvas.classList.remove('is-front'); // a resize mid-band would leave it stuck
       // the phone layout on a squarer window (tablet, narrow desktop pane) has room for a bigger device
       const roomy = !desktop && window.innerWidth / window.innerHeight > 0.75 ? 1.14 : 1;
-      const tall = window.innerWidth < window.innerHeight; // the device goes above the name, not beside it
       const hero: Pose = desktop && !tall
         ? { px: 0.3, py: -0.1, s: 0.9, rx: 0.14, ry: -0.5, rz: 0.08 }
         : { px: 0.03, py: roomy > 1 ? -0.24 : -0.19, s: roomy > 1 ? 0.62 * roomy : 0.56, rx: 0.1, ry: -0.36, rz: 0.06 };
@@ -197,13 +212,13 @@ function setupTerminal(t: Terminal) {
           ...band,
           ease: 'none',
           immediateRender: false,
-          scrollTrigger: { trigger: '.numbers', start: 'top 90%', end: 'top 5%', scrub: 0.6 },
+          scrollTrigger: { trigger: '.numbers', start: 'top 90%', end: 'top 5%', scrub: true },
         });
         gsap.fromTo(t.pose, { ...band }, {
           ...work,
           ease: 'none',
           immediateRender: false,
-          scrollTrigger: { trigger: '.numbers', start: 'bottom 85%', end: 'bottom 5%', scrub: 0.6 },
+          scrollTrigger: { trigger: '.numbers', start: 'bottom 85%', end: 'bottom 5%', scrub: true },
         });
       } else {
         // phones: the who section and the band run full width, so the device fades out as the who cards
@@ -212,7 +227,7 @@ function setupTerminal(t: Terminal) {
           ...work,
           ease: 'none',
           immediateRender: false,
-          scrollTrigger: { trigger: '.numbers', start: 'top 80%', end: () => `+=${window.innerHeight * 1.2}`, scrub: 0.6 },
+          scrollTrigger: { trigger: '.numbers', start: 'top 80%', end: () => `+=${window.innerHeight * 1.2}`, scrub: true },
         });
         gsap.fromTo(canvas, { opacity: 1 }, {
           opacity: 0,
@@ -230,7 +245,7 @@ function setupTerminal(t: Terminal) {
 
       // between the numbers and the first project it opens up to show what's inside, then closes
       gsap
-        .timeline({ defaults: { ease: 'sine.inOut', immediateRender: false }, scrollTrigger: { trigger: '.work', start: 'top 90%', end: 'top -45%', scrub: 0.4 } })
+        .timeline({ defaults: { ease: 'sine.inOut', immediateRender: false }, scrollTrigger: { trigger: '.work', start: 'top 90%', end: 'top -45%', scrub: true } })
         .fromTo(t, { explode: 0 }, { explode: 1 })
         .to(t, { explode: 1, duration: 0.25 })
         .to(t, { explode: 0 });
