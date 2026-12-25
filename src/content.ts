@@ -16,14 +16,14 @@ export const projects: Project[] = [
     id: 'arb',
     name: 'ArbPercept',
     event: 'Optiver Perceptron 2026 · Problem 6',
-    pitch: 'An arbitrage is only worth taking if it is still there when your order lands.',
+    pitch: 'Predicts whether a crypto price gap will still be there when your order lands.',
     body: [
-      'It measures how fast crypto price gaps between Bybit, Binance and OKX close and predicts whether a gap will survive a given latency. Then it decides how much thinking it can afford: act on a fast check, wait for a slower model, or skip.',
+      'It measures how fast price gaps between Bybit, Binance and OKX close, and estimates whether each gap will outlast a given latency. Then it acts on a fast check, waits for a slower model, or skips the trade.',
       'A six-feature logistic model screens each gap in 1.5 µs. Cases it can\'t decide go to a gradient-boosted model on Kalman, OU half-life and order-flow features, calibrated with isotonic regression and compiled to a Numba tree walker.',
       'The replay engine injects latency and models IOC legs, fees, partial-fill leg risk and an inventory cap. A lookahead test cuts the raw feeds at every decision point and checks that no decision changes, so no future data leaks in. With optimistic fills, seven of nine coins have a P&L interval above zero. With conservative fills, all nine sit at about break-even.',
     ],
     stats: [
-      { value: '6.4 µs', label: 'slow-path inference' },
+      { value: '6.4 µs', label: 'second-stage inference' },
       { value: '289', label: 'days of market data' },
       { value: '10 ms', label: 'live order-book recorder' },
     ],
@@ -43,7 +43,7 @@ export const projects: Project[] = [
     stats: [
       { value: '0.902', label: 'macro-F1, against 0.688 for rules' },
       { value: '1.52 ms', label: 'p95 scoring time' },
-      { value: '100%', label: 'of decisions carry reasons' },
+      { value: '100%', label: 'of decisions come with reasons' },
     ],
     stack: ['Python', 'LightGBM', 'calibration', 'SHAP', 'FastAPI'],
     links: [{ label: 'Code', href: 'https://github.com/mqhnish/KYA-Submission' }],
@@ -52,9 +52,9 @@ export const projects: Project[] = [
     id: 'shopilot',
     name: 'Shopilot',
     event: 'TikTok TechJam 2026 · team lead of 5',
-    pitch: 'A shopping agent that picks each question by how much it will learn.',
+    pitch: 'A shopping agent that asks whichever question narrows the search fastest.',
     body: [
-      'Finds a hidden target in a 50,000-product catalog in a few turns. Every turn it decides whether to recommend or ask one more question, and chooses that question by expected information gain.',
+      'It finds one hidden product in a catalog of 50,000 in a few turns. Every turn it decides whether to recommend or ask one more question, and chooses that question by expected information gain.',
       'Three retrieval methods (exact phrase, BM25 and TF-IDF) are blended, with different weights for each kind of request. It uses only the Python standard library: no LLM calls, no network, 39 ms a session.',
     ],
     stats: [
@@ -72,10 +72,10 @@ export const projects: Project[] = [
     id: 'marg',
     name: 'Marg',
     event: 'BharatCode Build League 2026 · open source',
-    pitch: 'Point it at a repo. Get an onboarding guide you can trust.',
+    pitch: 'Reads a repo and writes an onboarding guide for new developers.',
     body: [
-      'A command-line agent that reads a codebase and writes ONBOARDING.md for a new developer: how to run it, the architecture, one real request traced end to end, good first tasks and a glossary.',
-      'The model gets read-only tools, a step budget and a strict format. Every file:line it cites is checked against the lines it was actually shown. On the Express codebase it also caught a wrong return type in Express’s own JSDoc.',
+      'It runs from the command line and writes an ONBOARDING.md that covers how to run the project, the architecture, one real request traced end to end, good first tasks and a glossary.',
+      'The model gets read-only tools, a step budget and a strict format. Every file and line number it cites is compared with the code it was shown. On the Express codebase, it also caught a wrong return type in the project’s own JSDoc.',
     ],
     stats: [
       { value: '108/108', label: 'citations verified' },
@@ -91,13 +91,13 @@ export const projects: Project[] = [
     event: 'Side project',
     pitch: 'The laziest schedule that still hits every deadline.',
     body: [
-      'Paste in a messy to-do list. Gemma 4 reads it, then Python works out the dates and schedules each task as late as it can safely go, inside the hours you are willing to work.',
+      'Paste in a messy to-do list. Gemma 4 reads it, then Python works out the dates and schedules each task as late as it safely can, within the hours you are willing to work.',
       'Then it tells you how long you can do nothing. Every task has to quote the words it came from, so a task the model made up gets flagged. The accuracy figures are from the three sample lists I built it against.',
     ],
     stats: [
-      { value: '98/98', label: 'deadlines right, 63 with Gemma alone' },
+      { value: '98/98', label: 'deadlines right, vs 63 with Gemma alone' },
       { value: '108/110', label: 'tasks found' },
-      { value: '300', label: 'random schedules checked by brute force' },
+      { value: '300', label: 'random schedules verified by brute force' },
     ],
     stack: ['Python', 'Gemma 4', 'backward scheduling', 'fact checks'],
     links: [
@@ -111,8 +111,8 @@ export const projects: Project[] = [
 export const more = [
   { name: 'Anvil', meta: 'TrueFoundry Forge-a-thon, Techfest · team lead', text: 'A coding agent inside VS Code. It finds the files a task needs, shows why it picked each one, and writes nothing until you accept the change hunk by hunk.', href: 'https://github.com/mqhnish/anvil' },
   { name: 'Shikayat Saathi', meta: 'Campus to Cloud, AWS at Techfest · team lead', text: 'Describe a problem in your own language and get the right authority, a finished complaint letter and where to file it.', href: 'https://github.com/mqhnish/shikayat-saathi' },
-  { name: 'Shopping Sessions', meta: 'Builders Buildathon · Databricks track', text: 'Turns raw shop logs into sessions and credits them to ad clicks. A C extension does the heavy work across threads.', href: 'https://github.com/mqhnish/shopping-sessions' },
-  { name: 'YieldGPT', meta: 'Tencent Cloud AI Hackathon SG · team of 3', text: 'A company assistant over Confluence, Jira, Slack and Drive that only answers from documents you are allowed to open. I designed the connectors and the permissions layer.', href: 'https://github.com/mqhnish/YieldGPT' },
+  { name: 'Shopping Sessions', meta: 'Builders Buildathon · Databricks track', text: 'Turns raw shop logs into sessions and credits them to ad clicks. A multithreaded C extension does the heavy work.', href: 'https://github.com/mqhnish/shopping-sessions' },
+  { name: 'YieldGPT', meta: 'Tencent Cloud AI Hackathon SG · team of 3', text: 'A company assistant that searches Confluence, Jira, Slack and Drive, and only answers from documents you are allowed to open. I designed the connectors and the permissions layer.', href: 'https://github.com/mqhnish/YieldGPT' },
   { name: 'Dysland', meta: 'Personal · macOS, Swift', text: 'Turns the MacBook notch into a live island for music, lyrics and timers. Modified from the open-source Boring Notch.', href: 'https://github.com/mqhnish/dysland' },
   { name: 'weather-forecast-ml', meta: 'IIT Bombay Techfest · top 20', text: 'A random forest on 116k observations, R² 0.97 for temperature.', href: 'https://github.com/mqhnish/weather-forecast-ml' },
   { name: 'multimodal-toxic-detector', meta: 'Personal', text: 'Separate text, image and audio classifiers whose outputs are combined at the end (late fusion).', href: 'https://github.com/mqhnish/multimodal-toxic-detector' },
@@ -123,9 +123,9 @@ export const more = [
 ];
 
 export const experience = [
-  { role: 'Analyst, FinTech Catalyst', org: 'NTU Quant Finance Academy', when: '2026 –' },
-  { role: 'Academics subcommittee', org: 'Deep Learning Week, MLDA @ NTU', when: '2026 –' },
-  { role: 'Student Researcher', org: 'New York Academy of Sciences', when: '2024 –' },
+  { role: 'Analyst, FinTech Catalyst', org: 'NTU Quant Finance Academy', when: '2026 – now' },
+  { role: 'Academics subcommittee', org: 'Deep Learning Week, MLDA @ NTU', when: '2026 – now' },
+  { role: 'Student Researcher', org: 'New York Academy of Sciences', when: '2024 – now' },
   { role: 'Business Analyst', org: 'NTU Management Consulting Club', when: '2026' },
   { role: 'Analyst', org: 'Nanyang Student Investment Fund', when: '2026' },
   { role: 'Technical Intern', org: 'Babuda Energy', when: '2025' },
@@ -137,7 +137,7 @@ export const awards = [
   { role: 'Top 20 finalist', org: 'Perfios × IIT Bombay Techfest, Agentic AI in BFSI', when: '2026' },
   { role: '3rd place, Mini Case Competition', org: 'NTU MCC', when: '2026' },
   { role: 'Bronze', org: "Queen's Commonwealth Essay Competition", when: '2025' },
-  { role: 'SAT 1540 · District #1 in X and XII', org: 'Boards', when: '' },
+  { role: 'District #1 in Class 10 and 12', org: 'Board exams · SAT 1540', when: '' },
   { role: '1st place', org: 'AFS West Zone English Debate', when: '' },
 ];
 
@@ -145,8 +145,8 @@ export const awards = [
 export const watchlist = [
   { sym: 'QUANT', name: 'Quant trading', where: ['ArbPercept, Optiver Perceptron', 'FinTech Catalyst, NTU QFA', 'Jane Street QCC finalist, IIT Bombay'] },
   { sym: 'FIN', name: 'Finance', where: ['Analyst, Nanyang Student Investment Fund', 'KYA, fraud scoring for banks'] },
-  { sym: 'CNSLT', name: 'Consulting', where: ['Business Analyst, NTU MCC', '3rd, MCC Mini Case Competition'] },
-  { sym: 'STRTP', name: 'Startups', where: ['Not Yet, live side project', 'YieldGPT, built for Aspire’s case'] },
+  { sym: 'CNSLT', name: 'Consulting', where: ['Business Analyst, NTU MCC', '3rd place, MCC Mini Case Competition'] },
+  { sym: 'STRTP', name: 'Startups', where: ['Not Yet, live side project', 'YieldGPT, built for Aspire’s hackathon case'] },
   { sym: 'ML', name: 'Machine learning', where: ['KYA, Perfios at Techfest', 'Deep Learning Week subcommittee', 'BiasGuard research'] },
   { sym: 'AI', name: 'AI agents', where: ['Anvil', 'Marg', 'Shopilot'] },
 ];

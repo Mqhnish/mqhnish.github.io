@@ -22,7 +22,7 @@ function latency() {
     .map((v) => `<line x1="${lx(v)}" x2="${lx(v)}" y1="44" y2="48" />`)
     .join('');
   return svg(
-    'Log scale: slow path went from 3 to 28 milliseconds down to 6.4 microseconds',
+    'Log scale: prediction time fell from between 3 and 28 milliseconds to 6.4 microseconds',
     `<g class="fig__axis"><line x1="0" x2="${W}" y1="44" y2="44" />${ticks}</g>
      <text ${LBL} x="0" y="60">1µs</text><text ${LBL} x="${lx(1000)}" y="60" text-anchor="middle">1ms</text><text ${LBL} x="${W}" y="60" text-anchor="end">100ms</text>
      <rect class="fig__ghost fig__grow" x="${a}" y="30" width="${b - a}" height="8" rx="4" />
@@ -42,7 +42,7 @@ function citations() {
     const y = 6 + Math.floor(i / 27) * 9;
     sq += `<rect class="fig__pop" style="--i:${i}" x="${x}" y="${y}" width="6.4" height="6.4" rx="1.2" />`;
   }
-  return svg('108 of 108 citations verified', `${sq}<text ${LBL} x="0" y="60">each square: one citation, checked</text>`);
+  return svg('108 of 108 citations verified', `${sq}<text ${LBL} x="0" y="60">one square per citation</text>`);
 }
 
 function speedup() {
@@ -76,12 +76,12 @@ function rsq() {
   const full = W;
   const ex = full * 0.97;
   return svg(
-    'R squared 0.97: 97 percent of the variance explained, 3 percent left',
+    'R squared 0.97: 97 percent of the variance explained, 3 percent unexplained',
     `<defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" class="fig__hatch" /></pattern></defs>
      <rect class="fig__solid fig__grow" x="0" y="22" width="${ex - 1}" height="12" rx="3" />
      <rect x="${ex + 1}" y="22" width="${full - ex - 1}" height="12" rx="2" fill="url(#hatch)" class="fig__hatchbox" />
      <text ${LBL} x="0" y="14">variance explained</text>
-     <text ${LBL} x="${W}" y="52" text-anchor="end">3% left</text>`,
+     <text ${LBL} x="${W}" y="52" text-anchor="end">3% unexplained</text>`,
   );
 }
 

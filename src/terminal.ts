@@ -423,7 +423,7 @@ export class Terminal {
     const chipGeo = new RoundedBoxGeometry(1.15, 0.42, 0.08, 4, 0.06);
     const chips: [string, string, (t: Theme) => string, number, number, number][] = [
       ['BTC-PERP', '+0.42%', (t) => t.accent, -2.45, 1.35, 0.5],
-      ['q (fill)', '0.83', () => '#f5f5f0', 1.85, 1.25, -1.3],
+      ['fill prob.', '0.83', () => '#f5f5f0', 1.85, 1.25, -1.3],
       ['EV', '+1.4 bps', (t) => t.accent, 1.2, -2.55, 0.6],
       ['latency', '6.4 µs', (t) => t.accent2, -2.2, -1.8, -0.4],
     ];
@@ -527,8 +527,8 @@ export class Terminal {
     if (a === 'buy' && this.screen.current === 'hello') {
       this.screen.flash('HI!', 'opening your mail app', 'lime', now);
       setTimeout(() => this.onSayHi(), 450);
-    } else if (a === 'buy') this.screen.flash('BUY', 'filled 0.01 BTC · 6.4 µs', 'lime', now);
-    else if (a === 'sell') this.screen.flash('SELL', 'filled 0.01 BTC · leg risk ok', 'pink', now);
+    } else if (a === 'buy') this.screen.flash('BUY', 'demo order · 0.01 BTC', 'lime', now);
+    else if (a === 'sell') this.screen.flash('SELL', 'demo order · 0.01 BTC', 'pink', now);
     else this.nextMode();
     this.kick(a === 'next' ? 0.5 : 0.3);
   }

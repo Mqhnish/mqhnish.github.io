@@ -54,7 +54,7 @@ const arb = {
 };
 
 function drawArb(c: Ctx, time: number) {
-  header(c, 'arbpercept.live  BTC-PERP', 'bybit ⇄ binance');
+  header(c, 'arbpercept · demo  BTC-PERP', 'bybit ⇄ binance');
   arb.t += 1;
   const last = arb.spread[arb.spread.length - 1];
   const shock = Math.random() < 0.02 ? rand(-1.6, 1.6) : 0;
@@ -147,7 +147,7 @@ const shopScript = [
 ];
 
 function drawShop(c: Ctx, time: number) {
-  header(c, 'shopilot  session 117/200', 'info-gain questions');
+  header(c, 'shopilot  session 117/200', 'narrowing it down');
   const cycle = 9000;
   const t = time % cycle;
   const shown = Math.min(shopScript.length, Math.floor(t / 1200) + 1);
@@ -231,9 +231,6 @@ function drawMarg(c: Ctx, time: number) {
   c.font = MONO_LG;
   c.fillStyle = LIME;
   c.fillText(`${total}/108`, 28, 528);
-  c.fillStyle = PINK;
-  c.font = MONO;
-  c.fillText('0 unverified', 420, 524);
 }
 
 /* ---------------- Not Yet: blocks sliding as late as they can go ---------------- */
@@ -246,7 +243,7 @@ const tasks = [
 ];
 
 function drawNotYet(c: Ctx, time: number) {
-  header(c, 'not yet  next 14 days', 'relax-until');
+  header(c, 'not yet  next 14 days', 'start as late as you can');
   const gx = 28,
     gy = 80,
     cell = (SCREEN_W - 56) / 14;
@@ -277,7 +274,7 @@ function drawNotYet(c: Ctx, time: number) {
   c.font = MONO_SM;
   c.fillStyle = DIM;
   c.fillText('you can do nothing for', 28, 468);
-  c.fillText('sloth days', 520, 468);
+  c.fillText('free days', 520, 468);
   c.font = MONO_LG;
   c.fillStyle = LIME;
   const hrs = Math.round(48 + 74 * ease);
@@ -296,7 +293,7 @@ const sessions = [
 ];
 
 function drawKya(c: Ctx, time: number) {
-  header(c, 'kya  live sessions', 'who is driving?');
+  header(c, 'kya  sample sessions', 'who is driving?');
   const step = (time % 8000) / 1100;
   sessions.forEach((s, i) => {
     const p = Math.min(1, Math.max(0, step - i));
@@ -400,7 +397,7 @@ const programs: Record<Program, (c: Ctx, t: number) => void> = {
 };
 
 export const screenLabels: Record<Program, string> = {
-  arb: 'arbpercept.live',
+  arb: 'arbpercept · demo',
   kya: 'kya.score',
   shopilot: 'shopilot.session',
   marg: 'marg.guide',

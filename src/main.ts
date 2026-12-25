@@ -314,12 +314,12 @@ function setupTerminal(t: Terminal) {
 
 /* ---------------- ticker ---------------- */
 const tape = [
-  ['ARBPERCEPT', '6.4 µs', 'up', 'slow-path inference'],
-  ['MARG', '108/108', 'up', 'citations checked'],
+  ['ARBPERCEPT', '6.4 µs', 'up', 'second-stage model'],
+  ['MARG', '108/108', 'up', 'citations verified'],
   ['SHOPILOT', '8.9×', 'up', 'the baseline score'],
-  ['KYA', '0.902', 'up', 'macro-F1, rules get 0.688'],
+  ['KYA', '0.902', 'up', 'macro-F1, vs 0.688 for rules'],
   ['WEATHER', 'R² 0.97', 'up', '116k observations'],
-  ['ARBPERCEPT', '1.5 µs', 'up', 'first-pass screen'],
+  ['ARBPERCEPT', '1.5 µs', 'up', 'first-pass filter'],
   ['SHOPILOT', '39 ms', 'up', 'per session'],
   ['JANE STREET QCC', 'finalist', 'up', 'top 20 in bracket'],
   ['SGT', '', 'dn', ''],
@@ -342,7 +342,7 @@ setInterval(sgt, 1000);
 {
   const n = new Date();
   const months = Math.max(0, (n.getFullYear() - 2026) * 12 + n.getMonth() - 7);
-  document.querySelectorAll('[data-months]').forEach((e) => (e.textContent = months <= 1 ? 'since August 2026' : `${months} months, since August 2026`));
+  document.querySelectorAll('[data-months]').forEach((e) => (e.textContent = months <= 1 ? 'August 2026' : `August 2026 (${months} months)`));
 }
 
 /* ---------------- hero type ---------------- */
