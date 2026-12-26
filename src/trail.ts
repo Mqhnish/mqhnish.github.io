@@ -22,6 +22,7 @@ export function startTrail() {
 
   const cv = document.createElement('canvas');
   cv.className = 'trail';
+  cv.hidden = true;
   cv.setAttribute('aria-hidden', 'true');
   document.body.appendChild(cv);
   const c = cv.getContext('2d')!;
@@ -75,6 +76,12 @@ export function startTrail() {
   let radius = 0; // grows in on first move, so the blob doesn't pop in
   let hot = false; // over a link or button: the blob swells
   let lastT = performance.now();
+  let pending: number | null = null;
+  const wake = () => {
+    if (pending !== null) return;
+    lastT = performance.now();
+    pending = requestAnimationFrame(frame);
+  };
 
   window.addEventListener(
     'pointermove',
@@ -87,11 +94,14 @@ export function startTrail() {
       }
       target = { x: e.clientX, y: e.clientY };
       hot = !!(e.target as Element).closest?.('a, button, [role="radio"]');
+      wake();
     },
     { passive: true },
   );
   window.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse') rings.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    if (e.pointerType !== 'mouse') return;
+    rings.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    wake();
   });
   document.addEventListener('mouseleave', () => (target = { x: -200, y: -200 }));
 
@@ -155,10 +165,11 @@ export function startTrail() {
     while (pts.length && now - pts[0].t > LIFE) pts.shift();
 
     // no ink on the page: nothing to draw or blend
-    const idle = radius < 0.5 && !pts.length && !rings.length;
+    const idle = target.x < -100 && radius < 0.5 && !pts.length && !rings.length;
+    const r = idle ? null : band?.getBoundingClientRect();
     if (idle !== cv.hidden) cv.hidden = idle;
     if (idle) {
-      requestAnimationFrame(frame);
+      pending = null;
       return;
     }
     const dpr = Math.min(window.devicePixelRatio, 2);
@@ -194,21 +205,18 @@ export function startTrail() {
     }
 
     // over the accent band, recolour the ink to the accent so the band inverts to black, not to purple
-    if (band) {
-      const r = band.getBoundingClientRect();
-      if (r.bottom > 0 && r.top < innerHeight) {
-        const cut = innerWidth * 0.05; // matches the band's skewed clip-path
-        c.globalCompositeOperation = 'source-atop';
-        c.fillStyle = A1;
-        c.beginPath();
-        c.moveTo(r.left, r.top + cut);
-        c.lineTo(r.right, r.top);
-        c.lineTo(r.right, r.bottom - cut);
-        c.lineTo(r.left, r.bottom);
-        c.closePath();
-        c.fill();
-        c.globalCompositeOperation = 'source-over';
-      }
+    if (r && r.bottom > 0 && r.top < innerHeight) {
+      const cut = innerWidth * 0.05; // matches the band's skewed clip-path
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = A1;
+      c.beginPath();
+      c.moveTo(r.left, r.top + cut);
+      c.lineTo(r.right, r.top);
+      c.lineTo(r.right, r.bottom - cut);
+      c.lineTo(r.left, r.bottom);
+      c.closePath();
+      c.fill();
+      c.globalCompositeOperation = 'source-over';
     }
 
     for (let i = rings.length - 1; i >= 0; i--) {
@@ -227,9 +235,8 @@ export function startTrail() {
       c.stroke();
       c.globalAlpha = 1;
     }
-    requestAnimationFrame(frame);
+    pending = requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
 }
 
 /** Dot-matrix ambience for light mode: two dot layers seen through soft blobs. Still, since moving a mask repaints the window. */

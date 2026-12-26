@@ -14,8 +14,12 @@ import { reducedMotion } from './motion';
  */
 export const skyLight = { x: 0, y: 0, i: 0, color: '#ffffff' }; // viewport px, intensity 0..1
 let active = true;
+let syncSkyFrame: (() => void) | undefined;
 /** Pause drawing while opaque sections cover the sky. */
-export const setSkyActive = (on: boolean) => (active = on);
+export const setSkyActive = (on: boolean) => {
+  active = on;
+  syncSkyFrame?.();
+};
 
 interface Star {
   x: number; // 0..1 of viewport
@@ -143,6 +147,7 @@ export function startSky() {
     skyLight.i = 0;
     meteors.length = sparks.length = 0;
     show();
+    syncSkyFrame?.();
   });
   show();
 
@@ -420,15 +425,25 @@ export function startSky() {
     c.globalCompositeOperation = 'source-over';
   };
 
+  let frame: number | null = null;
   const loop = (now: number) => {
     // twinkling is fine at 30 fps; meteors and streaks get 60
     const busy = meteors.length || sparks.length || Math.abs(vel) > 0.1;
-    if (!active || !dark) skyLight.i = 0;
-    else if (now - drawn > (busy ? 13 : 30)) {
+    if (now - drawn > (busy ? 13 : 30)) {
       draw(now);
       drawn = now;
     }
-    requestAnimationFrame(loop);
+    frame = requestAnimationFrame(loop);
   };
-  requestAnimationFrame(loop);
+  syncSkyFrame = () => {
+    if (active && dark && !document.hidden) {
+      if (frame === null) frame = requestAnimationFrame(loop);
+    } else {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      skyLight.i = 0;
+    }
+  };
+  document.addEventListener('visibilitychange', syncSkyFrame);
+  syncSkyFrame();
 }

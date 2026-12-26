@@ -259,10 +259,16 @@ interface Satellite {
 }
 
 const BUDGET = 3e6; // most pixels to draw per frame; lowered on slow machines
+const SCREEN_CORNERS = [[-1.18, -0.826], [1.18, -0.826], [1.18, 0.826], [-1.18, 0.826]] as const;
 
 export class Terminal {
   readonly pose: Pose = { px: 0.27, py: 0, s: 1, rx: 0.12, ry: -0.5, rz: 0.06 };
-  visible = true;
+  private isVisible = true;
+  get visible() { return this.isVisible; }
+  set visible(on: boolean) {
+    this.isVisible = on;
+    if (!on) document.documentElement.classList.remove('over-device', 'over-key');
+  }
   onModeChange: (m: Program) => void = () => {};
   /** BUY on the contact screen */
   onSayHi: () => void = () => {};
@@ -877,10 +883,7 @@ export class Terminal {
 
   /* ---------------- frame ---------------- */
   render(time: number, dt: number) {
-    if (!this.visible) {
-      document.documentElement.classList.remove('over-device', 'over-key');
-      return;
-    }
+    if (!this.visible) return;
 
     // ease towards the scroll pose (frame-rate independent)
     const k = 1 - Math.exp(-dt * 11);
@@ -993,15 +996,11 @@ export class Terminal {
     // project the screen's corners so the shader can keep the display readable under the lens
     this.screenMesh.updateWorldMatrix(true, false);
     const q = u.uQuad.value as THREE.Vector2[];
-    [
-      [-1.18, -0.826],
-      [1.18, -0.826],
-      [1.18, 0.826],
-      [-1.18, 0.826],
-    ].forEach(([x, y], i) => {
+    for (let i = 0; i < SCREEN_CORNERS.length; i++) {
+      const [x, y] = SCREEN_CORNERS[i];
       this.corner.set(x, y, 0).applyMatrix4(this.screenMesh.matrixWorld).project(this.camera);
       q[i].set(this.corner.x * 0.5 + 0.5, this.corner.y * 0.5 + 0.5);
-    });
+    }
     u.uGlitch.value = this.glitch;
     u.uTilt.value.set(this.tilt.y + this.drag.y, this.tilt.x + this.drag.x);
     u.uTime.value = ts;
